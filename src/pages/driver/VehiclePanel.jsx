@@ -86,7 +86,8 @@ export default function VehiclePanel() {
         <label className="block text-xs text-slate-500">
           Vehicle type
           <select className={`${inputClass} mt-1`} value={form.vehicleType} onChange={set('vehicleType')}>
-            {view.vehicleTypes.map((t) => (
+            {/* The sign-up choices, plus an older type a driver is already on. */}
+            {view.vehicleTypes.filter((t) => t.signUp || t.vehicleType === view.vehicleType).map((t) => (
               <option key={t.vehicleType} value={t.vehicleType}>
                 {t.label}
               </option>

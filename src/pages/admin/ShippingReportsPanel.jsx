@@ -13,7 +13,7 @@ const METHODS = [
   ['SELLER_DELIVERY', 'Seller’s own delivery'],
   ['PICKUP', 'Pickup'],
 ];
-const VEHICLES = { MOTORCYCLE: 'Motorcycle', SEDAN: 'Car', SUV: 'SUV', CARGO_VAN: 'Van', PICKUP_TRUCK: 'Pickup truck', BOX_TRUCK: 'Box truck', REFRIGERATED_VAN: 'Refrigerated vehicle', UNKNOWN: 'Not on file' };
+const VEHICLES = { MOTORCYCLE: 'Motorbike', SEDAN: 'Sedan', WAGON: 'Wagon', SUV: 'SUV', CARGO_VAN: 'Van', BOX_TRUCK: 'Truck', PICKUP_TRUCK: 'Pickup truck', REFRIGERATED_VAN: 'Refrigerated vehicle', UNKNOWN: 'Not on file' };
 const percent = (v) => (v === null ? '—' : `${v}%`);
 
 // Admin → Shipping: what deliveries cost and who paid, for any period
