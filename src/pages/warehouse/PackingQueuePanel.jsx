@@ -7,7 +7,8 @@ export default function PackingQueuePanel({ warehouseId, warehouse }) {
       seller={{ name: warehouse.name, addressLine: warehouse.addressLine, parish: warehouse.parish }}
       shareOf={(order) =>
         `Wholesale share: J$${Number(order.wholesaleTotalJmd).toLocaleString()}` +
-        (Number(order.sellerDeliveryFeeJmd) > 0 ? ` + J$${Number(order.sellerDeliveryFeeJmd).toLocaleString()} delivery` : '')
+        (Number(order.sellerDeliveryFeeJmd) > 0 ? ` + J$${Number(order.sellerDeliveryFeeJmd).toLocaleString()} delivery` : '') +
+        (Number(order.vendorShippingJmd) > 0 ? ` − J$${Number(order.vendorShippingJmd).toLocaleString()} free shipping you pay` : '')
       }
       showReseller
     />

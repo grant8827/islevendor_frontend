@@ -32,6 +32,7 @@ export default function CartPage() {
   // re-asked whenever the pin changes — checkout sends the same pin.
   const pinLatitude = delivery.pin?.latitude ?? null;
   const pinLongitude = delivery.pin?.longitude ?? null;
+  const deliveryParish = delivery.parish || null;
 
   const loadQuote = useCallback(() => {
     if (items.length === 0) return;
@@ -43,25 +44,28 @@ export default function CartPage() {
       body: {
         items: items.map(({ kind, storeId, masterProductId, quantity }) => ({ kind, storeId, masterProductId, quantity })),
         deliveryLocation: pinLatitude !== null && pinLongitude !== null ? { latitude: pinLatitude, longitude: pinLongitude } : null,
+        deliveryParish,
       },
     })
       .then((data) => {
         if (id !== requestId.current) return;
         setQuote(data);
-        // Keep a choice the seller still offers; otherwise default to their first option.
+        // Keep a choice the seller still offers; otherwise default to their
+        // first option that can be chosen (not one whose free shipping the
+        // seller can't cover).
         setChoices((current) =>
           Object.fromEntries(
-            data.sellers.map((seller) => [
-              seller.key,
-              seller.options.some((o) => o.method === current[seller.key]) ? current[seller.key] : seller.options[0]?.method,
-            ]),
+            data.sellers.map((seller) => {
+              const usable = seller.options.filter((o) => !o.freeShipping?.blocked);
+              return [seller.key, usable.some((o) => o.method === current[seller.key]) ? current[seller.key] : (usable[0] ?? seller.options[0])?.method];
+            }),
           ),
         );
       })
       .catch((err) => {
         if (id === requestId.current) setQuoteError(err.message);
       });
-  }, [items, pinLatitude, pinLongitude]);
+  }, [items, pinLatitude, pinLongitude, deliveryParish]);
 
   useEffect(loadQuote, [loadQuote]);
 
@@ -82,7 +86,8 @@ export default function CartPage() {
   const deliveryTotal = groups.reduce((sum, g) => sum + g.deliveryTotal, 0);
   const needsAddress = groups.some((g) => g.option?.needsAddress);
   const sellerWithoutOptions = groups.find((g) => g.seller.options.length === 0);
-  const canCheckout = quote && unavailable.length === 0 && ungrouped.length === 0 && !sellerWithoutOptions;
+  const blockedChoice = groups.find((g) => g.option?.freeShipping?.blocked);
+  const canCheckout = quote && unavailable.length === 0 && ungrouped.length === 0 && !sellerWithoutOptions && !blockedChoice;
 
   async function handleCheckout() {
     setError(null);
@@ -228,29 +233,48 @@ export default function CartPage() {
                       {group.seller.options.map((option) => (
                         <label
                           key={option.method}
-                          className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition ${
-                            choices[group.seller.key] === option.method ? 'border-primary bg-primary/5' : 'border-slate-200 hover:border-slate-300'
-                          }`}
+                          className={`flex items-start gap-3 rounded-lg border p-3 transition ${
+                            option.freeShipping?.blocked ? 'opacity-60 cursor-not-allowed border-slate-200' : 'cursor-pointer'
+                          } ${choices[group.seller.key] === option.method ? 'border-primary bg-primary/5' : 'border-slate-200 hover:border-slate-300'}`}
                         >
                           <input
                             type="radio"
                             name={`delivery-${group.seller.key}`}
                             className="mt-1 accent-[var(--primary)]"
+                            disabled={Boolean(option.freeShipping?.blocked)}
                             checked={choices[group.seller.key] === option.method}
                             onChange={() => setChoices((c) => ({ ...c, [group.seller.key]: option.method }))}
                           />
                           <span className="flex-1 min-w-0">
                             <span className="flex justify-between gap-3 text-sm font-bold text-slate-900">
                               {option.label}
-                              <span>{Number(option.feeJmd) === 0 ? 'Free' : formatJmd(option.feeJmd)}</span>
+                              <span>
+                                {option.freeShipping?.applies && Number(option.fullFeeJmd) > Number(option.feeJmd) && (
+                                  <span className="mr-1.5 text-xs font-normal text-slate-400 line-through">{formatJmd(option.fullFeeJmd)}</span>
+                                )}
+                                {Number(option.feeJmd) === 0 ? 'Free' : formatJmd(option.feeJmd)}
+                              </span>
                             </span>
                             {option.detail && <span className="block text-xs text-slate-500 mt-0.5">{option.detail}</span>}
+                            {option.freeShipping?.applies && (
+                              <span className="block text-xs text-emerald-700 mt-0.5">
+                                Free shipping: the seller pays {formatJmd(option.freeShipping.sellerPaysJmd)}
+                                {option.freeShipping.capped && ' (their limit), you pay the rest'}.
+                              </span>
+                            )}
+                            {option.freeShipping?.reason && !option.freeShipping.blocked && (
+                              <span className="block text-xs text-amber-800 mt-0.5">Free shipping doesn't apply: {option.freeShipping.reason}.</span>
+                            )}
+                            {option.freeShipping?.blocked && <span className="block text-xs text-red-700 mt-0.5">{option.freeShipping.blocked}.</span>}
                           </span>
                         </label>
                       ))}
                     </div>
                     {group.seller.isleDashUnavailable && (
                       <p className="text-[11px] text-amber-800 mt-2">{group.seller.isleDashUnavailable}.</p>
+                    )}
+                    {group.seller.freeShippingTerms && (
+                      <p className="text-[11px] text-slate-500 mt-2">Free shipping terms: {group.seller.freeShippingTerms.join(' · ')}.</p>
                     )}
                     {group.seller.units > 1 && group.option && Number(group.option.extraItemFeeJmd) > 0 && (
                       <p className="text-[11px] text-slate-500 mt-2">

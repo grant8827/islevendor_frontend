@@ -12,15 +12,17 @@ const RANGES = [
 
 // Money has been collected (ledger legs exist) for these — AWAITING_PAYMENT
 // hasn't paid yet, and REFUNDED / CANCELLED have been unwound.
-const PAID_STATUSES = new Set(['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED']);
+const PAID_STATUSES = new Set(['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED']);
 
-const STATUS_ORDER = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'REFUNDED', 'CANCELLED'];
+const STATUS_ORDER = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'REFUNDED', 'CANCELLED'];
 const STATUS_LABELS = {
   AWAITING_PAYMENT: 'Awaiting payment',
   PACKING: 'Packing',
   READY_FOR_PICKUP: 'Ready for pickup',
   PICKED_UP: 'Picked up',
   DELIVERED: 'Delivered',
+  DELIVERY_FAILED: 'Delivery failed',
+  RETURNED: 'Returned',
   REFUNDED: 'Refunded',
   CANCELLED: 'Cancelled',
 };

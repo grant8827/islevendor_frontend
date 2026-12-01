@@ -12,10 +12,12 @@ import { PARISHES, JM_BANKS } from '../../constants/parishes.js';
 const STEPS = ['Create account', 'Driver profile', 'Vehicle & routes', 'Availability & payout', 'Verification documents'];
 
 const VEHICLE_TYPES = [
-  { value: 'MOTORCYCLE', label: 'Motorcycle' },
+  { value: 'MOTORCYCLE', label: 'Motorbike' },
   { value: 'SEDAN', label: 'Sedan' },
-  { value: 'CARGO_VAN', label: 'Cargo van' },
-  { value: 'BOX_TRUCK', label: 'Box truck' },
+  { value: 'WAGON', label: 'Wagon' },
+  { value: 'SUV', label: 'SUV' },
+  { value: 'CARGO_VAN', label: 'Van' },
+  { value: 'BOX_TRUCK', label: 'Truck' },
 ];
 
 export default function DriverOnboardingPage() {

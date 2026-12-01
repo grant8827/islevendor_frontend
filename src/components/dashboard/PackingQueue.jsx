@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardList, Printer, Truck, PackageCheck, Store, CarFront } from 'lucide-react';
+import { ClipboardList, Printer, Truck, PackageCheck, Store, CarFront, Undo2, XCircle } from 'lucide-react';
+import ReportFailedDeliveryModal, { FAILURE_REASONS } from './ReportFailedDeliveryModal.jsx';
 import { apiRequest } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { printOrderLabel } from '../../lib/printLabel.js';
@@ -27,12 +28,20 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null); // order id with a request in flight
+  const [failingOrderId, setFailingOrderId] = useState(null);
+  const [courierFor, setCourierFor] = useState(null); // { orderId, courierName, trackingNumber, trackingUrl }
+  const [restock, setRestock] = useState({}); // order id -> put the items back in stock
   const { notify } = useToast();
 
   const load = useCallback(() => {
     setLoading(true);
-    Promise.all([apiRequest(`${ordersEndpoint}?status=PACKING`), apiRequest(`${ordersEndpoint}?status=READY_FOR_PICKUP`)])
-      .then(([packing, ready]) => setOrders([...packing, ...ready.filter((o) => o.deliveryMethod !== 'ISLEDASH')]))
+    // Failed deliveries too: the business confirms when the package is back.
+    Promise.all([
+      apiRequest(`${ordersEndpoint}?status=PACKING`),
+      apiRequest(`${ordersEndpoint}?status=READY_FOR_PICKUP`),
+      apiRequest(`${ordersEndpoint}?status=DELIVERY_FAILED`),
+    ])
+      .then(([packing, ready, failed]) => setOrders([...failed, ...packing, ...ready.filter((o) => o.deliveryMethod !== 'ISLEDASH')]))
       .catch((err) => notify(err.message))
       .finally(() => setLoading(false));
   }, [ordersEndpoint, notify]);
@@ -54,6 +63,41 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
     }
   }
 
+  async function markReturned(order) {
+    setBusy(order.id);
+    try {
+      await apiRequest(`/dispatch/orders/${order.id}/returned`, { method: 'POST', body: { restock: Boolean(restock[order.id]) } });
+      notify(restock[order.id] ? 'Returned and put back in stock.' : 'Marked as returned.');
+      load();
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveCourier(e) {
+    e.preventDefault();
+    try {
+      await apiRequest(`/dispatch/orders/${courierFor.orderId}/courier`, {
+        method: 'PUT',
+        body: {
+          courierName: courierFor.courierName,
+          trackingNumber: courierFor.trackingNumber || null,
+          trackingUrl: courierFor.trackingUrl || null,
+          courierCostJmd: courierFor.courierCostJmd === '' ? null : Number(courierFor.courierCostJmd),
+        },
+      });
+      notify('Courier details saved — the customer can see them.');
+      setCourierFor(null);
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  const reasonLabel = (key) => FAILURE_REASONS.find(([k]) => k === key)?.[1] ?? key;
+
   return (
     <div>
       <div className="flex items-center gap-2 mb-6">
@@ -72,6 +116,42 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
           const method = METHOD[order.deliveryMethod] ?? METHOD.ISLEDASH;
           const isReady = order.status === 'READY_FOR_PICKUP';
           const MethodIcon = method.icon;
+          if (order.status === 'DELIVERY_FAILED') {
+            return (
+              <div key={order.id} className="bg-white border border-red-200 shadow-sm p-4 rounded-xl space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>Order #{order.id.slice(0, 8)}</span>
+                  <span className="px-2 py-0.5 rounded border bg-red-100 text-red-700 border-red-300">Delivery failed</span>
+                </div>
+                <ul className="text-sm text-slate-900 space-y-0.5">
+                  {itemsOf(order).map((item) => (
+                    <li key={item.id}>
+                      <span className="font-bold">{item.quantity} ×</span> {item.title}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-red-700">
+                  {reasonLabel(order.deliveryFailureReason)}
+                  {order.deliveryFailureNote ? ` — ${order.deliveryFailureNote}` : ''}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {order.deliveryMethod === 'ISLEDASH' ? 'The driver is bringing it back.' : 'Bring it back from your delivery.'} The money stays held; refund from Orders if you need to.
+                </p>
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input type="checkbox" checked={Boolean(restock[order.id])} onChange={(e) => setRestock((r) => ({ ...r, [order.id]: e.target.checked }))} />
+                  Put the items back in stock
+                </label>
+                <button
+                  type="button"
+                  disabled={busy === order.id}
+                  onClick={() => markReturned(order)}
+                  className="w-full flex items-center justify-center gap-2 btn-primary text-xs font-bold py-2.5 rounded-lg transition disabled:opacity-50"
+                >
+                  <Undo2 className="w-4 h-4" /> We have it back
+                </button>
+              </div>
+            );
+          }
           return (
             <div key={order.id} className="bg-white border border-slate-200 shadow-sm p-4 rounded-xl space-y-3">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -107,6 +187,38 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                 </p>
               )}
               <p className="text-xs text-slate-500">{shareOf(order)}</p>
+              {order.deliveryMethod === 'SELLER_DELIVERY' && (
+                <div className="text-xs text-slate-600 flex flex-wrap items-center gap-2">
+                  {order.courierName ? (
+                    <span>
+                      Sent with <strong>{order.courierName}</strong>
+                      {order.trackingNumber && ` · ${order.trackingNumber}`}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Using a courier? Add its tracking for the customer.</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCourierFor({
+                        orderId: order.id,
+                        courierName: order.courierName ?? '',
+                        trackingNumber: order.trackingNumber ?? '',
+                        trackingUrl: order.trackingUrl ?? '',
+                        courierCostJmd: order.courierCostJmd == null ? '' : String(Number(order.courierCostJmd)),
+                      })
+                    }
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {order.courierName ? 'Edit' : 'Add courier'}
+                  </button>
+                  {isReady && (
+                    <button type="button" onClick={() => setFailingOrderId(order.id)} className="font-bold text-red-700 hover:underline flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Couldn't deliver
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -130,6 +242,53 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
           );
         })}
       </div>
+
+      {failingOrderId && (
+        <ReportFailedDeliveryModal
+          orderId={failingOrderId}
+          onClose={() => setFailingOrderId(null)}
+          onReported={() => {
+            setFailingOrderId(null);
+            notify('Reported. Confirm here when the package is back with you.');
+            load();
+          }}
+        />
+      )}
+      {courierFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setCourierFor(null)} />
+          <form onSubmit={saveCourier} className="relative bg-white border border-slate-200 shadow-xl rounded-2xl w-full max-w-sm p-6 space-y-3 text-sm">
+            <h2 className="font-bold text-navy text-lg">Courier details</h2>
+            {[
+              ['courierName', 'Courier', true, 'e.g. Knutsford Express'],
+              ['trackingNumber', 'Tracking number', false, ''],
+              ['trackingUrl', 'Tracking link', false, 'https://…'],
+              ['courierCostJmd', 'What you paid them (J$, optional, for your report)', false, ''],
+            ].map(([field, label, required, placeholder]) => (
+              <label key={field} className="block text-xs text-slate-500">
+                {label}
+                <input
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1"
+                  type={field === 'trackingUrl' ? 'url' : field === 'courierCostJmd' ? 'number' : 'text'}
+                  min={field === 'courierCostJmd' ? '0' : undefined}
+                  required={required}
+                  placeholder={placeholder}
+                  value={courierFor[field]}
+                  onChange={(e) => setCourierFor((c) => ({ ...c, [field]: e.target.value }))}
+                />
+              </label>
+            ))}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setCourierFor(null)} className="flex-1 bg-slate-100 text-slate-700 text-xs font-bold py-2.5 rounded-lg">
+                Cancel
+              </button>
+              <button type="submit" className="flex-1 btn-primary text-xs font-bold py-2.5 rounded-lg">
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

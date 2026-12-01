@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { User, Package, ImageOff, LogOut, MapPin } from 'lucide-react';
+import { User, Package, ImageOff, LogOut, MapPin, Zap } from 'lucide-react';
+import OrderLiveTracking from '../components/OrderLiveTracking.jsx';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -114,7 +115,10 @@ const STATUS_LABELS = {
   READY_FOR_PICKUP: 'Ready for pickup',
   PICKED_UP: 'Out for delivery',
   DELIVERED: 'Delivered',
+  DELIVERY_FAILED: 'Delivery failed',
+  RETURNED: 'Returned to seller',
   CANCELLED: 'Cancelled',
+  REFUNDED: 'Refunded',
 };
 
 const STATUS_COLORS = {
@@ -123,8 +127,14 @@ const STATUS_COLORS = {
   READY_FOR_PICKUP: 'bg-amber-100 text-amber-700',
   PICKED_UP: 'bg-blue-100 text-blue-700',
   DELIVERED: 'bg-emerald-100 text-emerald-700',
+  DELIVERY_FAILED: 'bg-red-100 text-red-700',
+  RETURNED: 'bg-slate-100 text-slate-700',
   CANCELLED: 'bg-red-100 text-red-700',
+  REFUNDED: 'bg-red-100 text-red-700',
 };
+
+// Worth following live: on its way to the customer, or something went wrong.
+const TRACKABLE = new Set(['READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERY_FAILED', 'RETURNED']);
 
 function AccountPanel() {
   const { user } = useAuth();
@@ -239,6 +249,7 @@ function OrderItemRow({ order, item, onRated }) {
 const DELIVERY_LABELS = { ISLEDASH: 'IsleDash delivery', SELLER_DELIVERY: 'Delivered by the seller', PICKUP: 'Pick up' };
 
 function OrderRow({ order, onRated }) {
+  const [tracking, setTracking] = useState(false);
   return (
     <div className="p-5">
       <div className="flex items-start justify-between gap-4 mb-3">
@@ -247,7 +258,17 @@ function OrderRow({ order, onRated }) {
           <p className="text-xs text-slate-500 mt-0.5">
             #{order.id.slice(0, 8)} · {new Date(order.createdAt).toLocaleDateString('en-JM', { year: 'numeric', month: 'short', day: 'numeric' })}
             {order.deliveryMethod && <> · {DELIVERY_LABELS[order.deliveryMethod]}</>}
+            {order.isExpress && (
+              <span className="ml-1 inline-flex items-center gap-0.5 text-amber-700 font-bold">
+                <Zap className="w-3 h-3" /> Express
+              </span>
+            )}
           </p>
+          {TRACKABLE.has(order.status) && order.deliveryMethod !== 'PICKUP' && (
+            <button type="button" onClick={() => setTracking((t) => !t)} className="text-xs font-bold text-primary hover:underline mt-1">
+              {tracking ? 'Hide tracking' : 'Track delivery'}
+            </button>
+          )}
         </div>
         <div className="text-right shrink-0">
           <span className={`inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded ${STATUS_COLORS[order.status] || 'bg-slate-100 text-slate-600'}`}>
@@ -261,6 +282,11 @@ function OrderRow({ order, onRated }) {
           )}
         </div>
       </div>
+      {tracking && (
+        <div className="mb-3">
+          <OrderLiveTracking orderId={order.id} />
+        </div>
+      )}
       <div className="space-y-3">
         {order.items.map((item) => (
           <OrderItemRow key={item.id} order={order} item={item} onRated={onRated} />

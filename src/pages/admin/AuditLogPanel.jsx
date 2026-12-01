@@ -25,6 +25,13 @@ const ACTIONS = {
   'payment.refunded': 'Payment marked refunded',
   'pay.connection_tested': 'WiPay connection tested',
   'pay.report_exported': 'Financial report exported',
+  'settings.isledash_zones_changed': 'IsleDash parishes changed',
+  'product.free_shipping_enabled': 'Free shipping offered on a product',
+  'free_shipping.rules_changed': 'Free shipping rules changed',
+  'free_shipping.checkout_blocked': 'Checkout stopped: seller couldn’t cover free shipping',
+  'settings.vehicle_limits_changed': 'IsleDash vehicle limits changed',
+  'dispatch.driver_assigned': 'Driver assigned by hand',
+  'shipping.report_exported': 'Shipping report exported',
 };
 
 function detailOf(event) {
@@ -52,6 +59,21 @@ function detailOf(event) {
       .filter(Boolean)
       .join(' · ');
   }
+  if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
+  if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
+  if (event.action === 'settings.vehicle_limits_changed') {
+    const before = Object.fromEntries((metadata.before ?? []).map((v) => [v.vehicleType, v]));
+    const changes = (metadata.after ?? [])
+      .filter((v) => JSON.stringify(v) !== JSON.stringify(before[v.vehicleType]))
+      .map((v) => `${v.label}: ${v.maxWeightLb} lb, ${v.maxLengthIn}×${v.maxWidthIn}×${v.maxHeightIn} in${v.refrigerated ? ', refrigerated' : ''}`);
+    return changes.length ? changes.join('; ') : 'No change';
+  }
+  if (event.action === 'product.free_shipping_enabled') return `Agreed to the free shipping terms (version ${metadata.policyVersion})`;
+  if (event.action === 'free_shipping.checkout_blocked') {
+    return `${(metadata.products ?? []).join(', ')}: delivery J$${Number(metadata.vendorJmd).toLocaleString()}, earnings J$${Number(metadata.proceedsJmd).toLocaleString()}`;
+  }
+  if (event.action === 'free_shipping.rules_changed') return describeFreeShippingChange(metadata.before, metadata.after);
+  if (event.action === 'settings.isledash_zones_changed') return `${describeZones(metadata.before)} → ${describeZones(metadata.after)}`;
   if (event.action === 'settings.isledash_rate_changed') {
     // Only what changed: "Per mile J$0 → J$60; Max fee none → J$2,500".
     const changes = Object.entries(ISLEDASH_FIELD_LABELS)
@@ -63,12 +85,32 @@ function detailOf(event) {
   return JSON.stringify(metadata);
 }
 
+// Only the free-shipping rules that changed: "Min order none → J$5,000".
+const FREE_SHIPPING_LABELS = {
+  freeShippingMethods: ['Methods', (v) => (v?.length ? v.join(', ') : 'none')],
+  freeShippingParishes: ['Parishes', (v) => (v?.length ? v.join(', ') : 'all')],
+  freeShippingMaxKm: ['Within', (v) => (v === null || v === undefined ? 'any distance' : `${Number(v)} km`)],
+  freeShippingMinOrderJmd: ['Min order', (v) => jmd(v)],
+  freeShippingMaxWeightLb: ['Up to', (v) => pounds(v)],
+  freeShippingStartsAt: ['Starts', (v) => (v ? new Date(v).toLocaleDateString() : 'none')],
+  freeShippingEndsAt: ['Ends', (v) => (v ? new Date(v).toLocaleDateString() : 'none')],
+  freeShippingMaxFundedJmd: ['Most paid per delivery', (v) => jmd(v)],
+};
+function describeFreeShippingChange(before = {}, after = {}) {
+  const changes = Object.entries(FREE_SHIPPING_LABELS)
+    .filter(([key]) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    .map(([key, [label, show]]) => `${label} ${show(before[key])} → ${show(after[key])}`);
+  return changes.length ? changes.join('; ') : 'No change';
+}
+
 // "300", "300.00" and 300 are the same value; null and missing are "none".
 const sameValue = (v) => (v === null || v === undefined ? 'none' : String(Number(v)));
 const jmd = (v) => (v === null || v === undefined ? 'none' : `J$${Number(v).toLocaleString()}`);
 const miles = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} mi`);
 const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
 const pounds = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} lb`);
+const km = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} km`);
+const onOff = (v) => (v === null || v === undefined ? '—' : v ? 'on' : 'off');
 const ISLEDASH_FIELD_LABELS = {
   baseFeeJmd: ['Base fee', jmd],
   includedMiles: ['Included miles', miles],
@@ -82,7 +124,33 @@ const ISLEDASH_FIELD_LABELS = {
   includedWeightLb: ['Included weight', pounds],
   perPoundJmd: ['Per pound', jmd],
   maxWeightLb: ['Max weight', pounds],
+  // From 2026-12-01 distance is in km; the mile entries above stay for older log rows.
+  includedKm: ['Included km', km],
+  perKmJmd: ['Per km', jmd],
+  maxKm: ['Furthest delivery', km],
+  volumetricEnabled: ['Volumetric pricing', onOff],
+  volumetricDivisor: ['Volumetric divisor', sameValue],
+  driverSharePercent: ["Driver's share", pct],
+  fragileSurchargeJmd: ['Fragile surcharge', jmd],
+  refrigerationSurchargeJmd: ['Refrigerated surcharge', jmd],
+  oversizedSurchargeJmd: ['Oversized surcharge', jmd],
+  oversizedSideIn: ['Oversized over', (v) => (v === null || v === undefined ? 'none' : `${Number(v)} in`)],
+  heavySurchargeJmd: ['Heavy surcharge', jmd],
+  heavyPackageLb: ['Heavy over', pounds],
+  ruralSurchargeJmd: ['Rural surcharge', jmd],
+  fuelSurchargePercent: ['Fuel surcharge', pct],
+  expressEnabled: ['Express', onOff],
+  expressSurchargeJmd: ['Express surcharge', jmd],
 };
+
+// "Rural: Portland, St. Thomas; Not served: none; 2 parish fees"
+function describeZones(z) {
+  if (!z) return 'none';
+  const list = (ps) => (ps.length ? ps.join(', ') : 'none');
+  return `Rural: ${list(z.parishes.filter((p) => p.isRural).map((p) => p.parish))}; not served: ${list(
+    z.parishes.filter((p) => !p.isleDashAvailable).map((p) => p.parish),
+  )}; fees: ${z.rates.length ? z.rates.map((r) => `${r.parishA}↔${r.parishB} J$${Number(r.feeJmd).toLocaleString()}`).join(', ') : 'none'}`;
+}
 
 // The append-only record of privileged actions — who did what, to which
 // record, when and from where.

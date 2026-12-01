@@ -2,7 +2,8 @@ import RevenueAnalytics from '../../components/dashboard/analytics/RevenueAnalyt
 
 // A warehouse is paid its wholesale total on every order (the reseller's
 // margin and the platform's cut are added on top — see ledger.service.ts).
-const earningOf = (order) => Number(order.wholesaleTotalJmd);
+// Less any free shipping the warehouse paid (items carry none, so count 0).
+const earningOf = (order) => Number(order.wholesaleTotalJmd) - Number(order.vendorShippingJmd ?? 0);
 const resellerBreakdown = { title: 'Top resellers', columnLabel: 'Reseller', labelOf: (order) => order.resellerStore?.storeName };
 
 export default function OverviewPanel({ warehouse, stats }) {

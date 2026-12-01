@@ -17,7 +17,7 @@ const orderNumberOf = (o) => o.id.slice(0, 8);
 
 // Refunding only makes sense once money has actually moved (ledger legs
 // exist) and hasn't already been reversed or written off.
-const REFUNDABLE_STATUSES = ['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED'];
+const REFUNDABLE_STATUSES = ['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED'];
 
 const STATUS_STYLES = {
   AWAITING_PAYMENT: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -27,6 +27,8 @@ const STATUS_STYLES = {
   DELIVERED: 'bg-primary/10 text-primary-dark border-primary/30',
   CANCELLED: 'bg-red-100 text-red-700 border-red-300',
   REFUNDED: 'bg-red-100 text-red-700 border-red-300',
+  DELIVERY_FAILED: 'bg-red-100 text-red-700 border-red-300',
+  RETURNED: 'bg-slate-100 text-slate-700 border-slate-300',
 };
 
 /**
