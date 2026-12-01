@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, MessageSquarePlus, Package, Phone, ScanLine, Wifi, WifiOff } from 'lucide-react';
+import { MapPin, MessageSquarePlus, Navigation, Package, Phone, ScanLine, Snowflake, Wifi, WifiOff, XCircle, Zap } from 'lucide-react';
+import { apiRequest } from '../../api/client.js';
+import JobBoard from './JobBoard.jsx';
+import ReportFailedDeliveryModal from '../../components/dashboard/ReportFailedDeliveryModal.jsx';
 import { getDeliveries } from '../../api/drivers.js';
 import { getSocket, disconnectSocket } from '../../lib/socket.js';
 import OpenInMaps from '../../components/OpenInMaps.jsx';
@@ -14,6 +17,7 @@ import PostTrackingNoteModal from './PostTrackingNoteModal.jsx';
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
 const SUB_TABS = [
+  { key: 'jobs', label: 'Job board' },
   { key: 'delivery', label: 'Delivery' },
   { key: 'delivered', label: 'Delivered' },
 ];
@@ -31,6 +35,7 @@ export default function DeliveryPanel() {
   const [offer, setOffer] = useState(null); // { orderId, expiresInSeconds }
   const [deliveringOrderId, setDeliveringOrderId] = useState(null);
   const [notingOrderId, setNotingOrderId] = useState(null);
+  const [failingOrderId, setFailingOrderId] = useState(null);
   const heartbeatRef = useRef(null);
   const { notify } = useToast();
 
@@ -46,7 +51,7 @@ export default function DeliveryPanel() {
     const socket = getSocket();
     if (!socket) return;
 
-    const onJobOffer = ({ orderId, expiresInSeconds }) => setOffer({ orderId, expiresInSeconds });
+    const onJobOffer = ({ orderId, expiresInSeconds, express }) => setOffer({ orderId, expiresInSeconds, express });
     const onJobAssigned = ({ orderId }) => {
       setOffer((current) => (current?.orderId === orderId ? null : current));
       notify('Job accepted — go to the seller and scan the package label to pick it up.');
@@ -124,6 +129,17 @@ export default function DeliveryPanel() {
 
   const rows = subTab === 'delivery' ? deliveries.inProgress : deliveries.delivered;
 
+  // "On my way" / "Out for delivery": a timeline entry the seller and
+  // customer see live; the status itself doesn't change.
+  async function progress(orderId, stage, message) {
+    try {
+      await apiRequest(`/dispatch/orders/${orderId}/progress`, { method: 'POST', body: { stage } });
+      notify(message);
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
@@ -148,7 +164,7 @@ export default function DeliveryPanel() {
 
       <div className="flex gap-1 mb-5 border-b border-slate-200">
         {SUB_TABS.map((t) => {
-          const count = t.key === 'delivery' ? deliveries.inProgress.length : deliveries.delivered.length;
+          const count = t.key === 'jobs' ? 0 : t.key === 'delivery' ? deliveries.inProgress.length : deliveries.delivered.length;
           return (
             <button
               key={t.key}
@@ -165,24 +181,42 @@ export default function DeliveryPanel() {
         })}
       </div>
 
-      {loading && <p className="text-sm text-slate-500">Loading…</p>}
-      {!loading && rows.length === 0 && (
+      {subTab === 'jobs' && (
+        <JobBoard
+          onAccepted={() => {
+            load();
+            setSubTab('delivery');
+          }}
+        />
+      )}
+      {subTab !== 'jobs' && loading && <p className="text-sm text-slate-500">Loading…</p>}
+      {subTab !== 'jobs' && !loading && rows.length === 0 && (
         <p className="text-sm text-slate-500">
           {subTab === 'delivery' ? 'No deliveries in progress. Go online to start receiving offers.' : 'No completed deliveries yet.'}
         </p>
       )}
 
       <div className="space-y-3">
-        {rows.map((o) => (
+        {subTab !== 'jobs' && rows.map((o) => (
           <div key={o.id} className="bg-white border border-slate-200 shadow-sm p-4 rounded-xl flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex-1 min-w-0">
               {subTab === 'delivery' && (
                 <span
                   className={`inline-block text-[9px] font-black tracking-wide px-1.5 py-0.5 rounded mb-1 ${
-                    o.status === 'READY_FOR_PICKUP' ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-700'
+                    o.status === 'READY_FOR_PICKUP' ? 'bg-amber-100 text-amber-700' : o.status === 'DELIVERY_FAILED' ? 'bg-red-100 text-red-700' : 'bg-sky-100 text-sky-700'
                   }`}
                 >
-                  {o.status === 'READY_FOR_PICKUP' ? 'TO COLLECT' : 'ON THE WAY'}
+                  {o.status === 'READY_FOR_PICKUP' ? 'TO COLLECT' : o.status === 'DELIVERY_FAILED' ? 'RETURN TO SELLER' : 'ON THE WAY'}
+                </span>
+              )}
+              {o.isExpress && (
+                <span className="inline-flex items-center gap-0.5 ml-1 bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded mb-1">
+                  <Zap className="w-3 h-3" /> EXPRESS
+                </span>
+              )}
+              {o.needsRefrigeration && (
+                <span className="inline-flex items-center gap-0.5 ml-1 bg-sky-100 text-sky-700 text-[9px] font-black px-1.5 py-0.5 rounded mb-1">
+                  <Snowflake className="w-3 h-3" /> KEEP COLD
                 </span>
               )}
               <p className="font-bold text-slate-900 text-sm truncate">{o.itemTitle}</p>
@@ -201,8 +235,12 @@ export default function DeliveryPanel() {
                 <Phone className="w-3 h-3 shrink-0" /> {o.buyerName} · {o.buyerPhone}
               </p>
             </div>
-            {subTab === 'delivery' ? (
-              <div className="flex gap-2 shrink-0">
+            {subTab === 'delivery' && o.status === 'DELIVERY_FAILED' ? (
+              <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-2.5 rounded-lg max-w-[16rem] shrink-0">
+                Take it back to {o.pickupFrom ?? 'the seller'}. They confirm they have it.
+              </p>
+            ) : subTab === 'delivery' ? (
+              <div className="flex flex-wrap gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setNotingOrderId(o.id)}
@@ -211,6 +249,33 @@ export default function DeliveryPanel() {
                   <MessageSquarePlus className="w-4 h-4" />
                   Post Update
                 </button>
+                {o.status === 'READY_FOR_PICKUP' && (
+                  <button
+                    type="button"
+                    onClick={() => progress(o.id, 'EN_ROUTE_TO_PICKUP', 'The seller knows you’re on the way.')}
+                    className="flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:text-navy hover:border-navy transition"
+                  >
+                    <Navigation className="w-4 h-4" /> On my way
+                  </button>
+                )}
+                {o.status === 'PICKED_UP' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => progress(o.id, 'OUT_FOR_DELIVERY', 'The customer knows it’s on the way.')}
+                      className="flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:text-navy hover:border-navy transition"
+                    >
+                      <Navigation className="w-4 h-4" /> Out for delivery
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFailingOrderId(o.id)}
+                      className="flex items-center gap-1.5 text-xs font-bold px-3 py-2.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 transition"
+                    >
+                      <XCircle className="w-4 h-4" /> Couldn't deliver
+                    </button>
+                  </>
+                )}
                 {o.status === 'READY_FOR_PICKUP' ? (
                   // Picking up happens by scanning the label's QR code with
                   // the phone's camera (it opens ScanPickupPage), not here.
@@ -255,6 +320,17 @@ export default function DeliveryPanel() {
           onClose={() => setDeliveringOrderId(null)}
           onDelivered={() => {
             setDeliveringOrderId(null);
+            load();
+          }}
+        />
+      )}
+      {failingOrderId && (
+        <ReportFailedDeliveryModal
+          orderId={failingOrderId}
+          onClose={() => setFailingOrderId(null)}
+          onReported={() => {
+            setFailingOrderId(null);
+            notify('Reported. Take the package back to the seller.');
             load();
           }}
         />

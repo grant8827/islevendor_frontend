@@ -11,7 +11,7 @@ function Stat({ label, value, tone = 'text-navy' }) {
 }
 
 const ROLE_ORDER = ['CUSTOMER', 'WAREHOUSE', 'RESELLER', 'STORE', 'DRIVER', 'ADMIN'];
-const ORDER_STATUS_ORDER = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+const ORDER_STATUS_ORDER = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'CANCELLED', 'REFUNDED'];
 
 export default function OverviewPanel({ overview, error, onRetry, onOpenApplicants }) {
   if (error) {

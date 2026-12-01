@@ -9,6 +9,8 @@ const STATUS_STYLES = {
   DELIVERED: 'bg-primary/10 text-primary-dark border-primary/30',
   CANCELLED: 'bg-red-100 text-red-700 border-red-300',
   REFUNDED: 'bg-red-100 text-red-700 border-red-300',
+  DELIVERY_FAILED: 'bg-red-100 text-red-700 border-red-300',
+  RETURNED: 'bg-slate-100 text-slate-700 border-slate-300',
 };
 
 const orderNumberOf = (o) => o.id.slice(0, 8);

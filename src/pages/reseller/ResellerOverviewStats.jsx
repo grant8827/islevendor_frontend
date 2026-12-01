@@ -4,7 +4,7 @@ import { StatTile } from '../../components/dashboard/analytics/charts.jsx';
 import { formatJmd } from '../../components/dashboard/analytics/format.js';
 
 // Money has been collected for these — same set RevenueAnalytics.jsx counts.
-const PAID_STATUSES = new Set(['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED']);
+const PAID_STATUSES = new Set(['PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED']);
 
 // All-time headline numbers for the reseller's own store — what they list and
 // what they've sold — not the stats of the warehouses supplying them.

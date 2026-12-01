@@ -13,9 +13,12 @@ const STEPS = ['Create account', 'Driver profile', 'Vehicle & routes', 'Availabi
 
 const VEHICLE_TYPES = [
   { value: 'MOTORCYCLE', label: 'Motorcycle' },
-  { value: 'SEDAN', label: 'Sedan' },
-  { value: 'CARGO_VAN', label: 'Cargo van' },
+  { value: 'SEDAN', label: 'Car' },
+  { value: 'SUV', label: 'SUV' },
+  { value: 'CARGO_VAN', label: 'Van' },
+  { value: 'PICKUP_TRUCK', label: 'Pickup truck' },
   { value: 'BOX_TRUCK', label: 'Box truck' },
+  { value: 'REFRIGERATED_VAN', label: 'Refrigerated vehicle' },
 ];
 
 export default function DriverOnboardingPage() {

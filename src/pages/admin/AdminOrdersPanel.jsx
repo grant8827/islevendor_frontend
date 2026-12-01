@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { Badge, ListState, Pagination } from './adminShared.jsx';
+import AssignDriverModal from './AssignDriverModal.jsx';
 import { humanize, inputClass } from './adminFormat.js';
 
-const STATUSES = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+const STATUSES = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'CANCELLED', 'REFUNDED'];
 
 const STATUS_STYLES = {
   AWAITING_PAYMENT: 'bg-slate-100 text-slate-600 border-slate-300',
@@ -14,15 +15,19 @@ const STATUS_STYLES = {
   DELIVERED: 'bg-primary/10 text-primary-dark border-primary/30',
   CANCELLED: 'bg-red-100 text-red-700 border-red-300',
   REFUNDED: 'bg-red-100 text-red-700 border-red-300',
+  DELIVERY_FAILED: 'bg-red-100 text-red-700 border-red-300',
+  RETURNED: 'bg-slate-100 text-slate-700 border-slate-300',
 };
 
-// Every order on the platform — lookup only. Find one by the order number
-// customers and sellers quote ("#1a2b3c4d"), or browse by status.
+// Every order on the platform. Find one by the order number customers and
+// sellers quote ("#1a2b3c4d"), or browse by status. An IsleDash job nobody
+// has taken can be assigned to a driver by hand.
 export default function AdminOrdersPanel() {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ q: '', status: '', page: 1 });
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [assigning, setAssigning] = useState(null);
 
   const load = useCallback(() => {
     setResult(null);
@@ -92,7 +97,17 @@ export default function AdminOrdersPanel() {
                       {o.shop?.shopName ?? o.resellerStore?.storeName ?? '—'}
                       {o.warehouse && <p className="text-slate-500">via {o.warehouse.name}</p>}
                     </td>
-                    <td className="px-5 py-3">{o.driver?.fullName ?? '—'}</td>
+                    <td className="px-5 py-3">
+                      {o.driver?.fullName ??
+                        (o.status === 'READY_FOR_PICKUP' && o.deliveryMethod === 'ISLEDASH' ? (
+                          <button type="button" onClick={() => setAssigning(o)} className="font-bold text-primary hover:underline">
+                            Assign
+                          </button>
+                        ) : (
+                          '—'
+                        ))}
+                      {o.isExpress && <p className="text-amber-700 font-bold">Express</p>}
+                    </td>
                     <td className="px-5 py-3 text-slate-900">J${Number(o.totalPaidJmd).toLocaleString()}</td>
                     <td className="px-5 py-3">
                       <Badge className={STATUS_STYLES[o.status]}>{humanize(o.status)}</Badge>
@@ -104,6 +119,16 @@ export default function AdminOrdersPanel() {
           </div>
           <Pagination page={result.page} pageSize={result.pageSize} total={result.total} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
         </>
+      )}
+      {assigning && (
+        <AssignDriverModal
+          order={assigning}
+          onClose={() => setAssigning(null)}
+          onAssigned={() => {
+            setAssigning(null);
+            load();
+          }}
+        />
       )}
     </div>
   );

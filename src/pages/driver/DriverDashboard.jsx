@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, MessageSquare, Package, Truck, UserRound, Wallet } from 'lucide-react';
+import { Car, LayoutDashboard, MessageSquare, Package, Truck, UserRound, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { apiRequest } from '../../api/client.js';
 import { getDocumentAlerts } from '../../api/drivers.js';
@@ -11,6 +11,7 @@ import ApplyToDeliverPanel from './ApplyToDeliverPanel.jsx';
 import DriverInboxPanel from './DriverInboxPanel.jsx';
 import { getSocket } from '../../lib/socket.js';
 import DeliveryPanel from './DeliveryPanel.jsx';
+import VehiclePanel from './VehiclePanel.jsx';
 import DocumentExpiryAlertModal from './DocumentExpiryAlertModal.jsx';
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 import PayoutsPanel from '../../components/dashboard/PayoutsPanel.jsx';
@@ -84,6 +85,7 @@ export default function DriverDashboard() {
     { key: 'apply', label: 'Apply to Deliver', icon: Truck, badge: applications.filter((a) => a.status === 'PENDING').length },
     { key: 'messages', label: 'Messages', icon: MessageSquare, badge: applications.reduce((n, a) => n + (a.unreadMessages ?? 0), 0) },
     { key: 'delivery', label: 'Delivery', icon: Package },
+    { key: 'vehicle', label: 'Vehicle', icon: Car },
     { key: 'payouts', label: 'Payouts', icon: Wallet },
     { key: 'profile', label: 'Profile', icon: UserRound, bottom: true },
   ];
@@ -115,6 +117,7 @@ export default function DriverDashboard() {
           {activeTab === 'apply' && <ApplyToDeliverPanel onDecision={loadApplications} />}
           {activeTab === 'messages' && <DriverInboxPanel applications={applications} onChange={loadApplications} />}
           {activeTab === 'delivery' && <DeliveryPanel />}
+          {activeTab === 'vehicle' && <VehiclePanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}
           {activeTab === 'profile' && <ProfilePanel businessType="Driver profile" />}
         </main>

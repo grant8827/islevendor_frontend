@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Banknote, Calculator, MapPinned, Plus, Trash2, Truck } from 'lucide-react';
+import { Banknote, Calculator, Car, MapPinned, Plus, Trash2, Truck } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { inputClass } from './adminFormat.js';
@@ -72,14 +72,20 @@ const SURCHARGE_FIELDS = [
   { key: 'fuelSurchargePercent', label: 'Fuel surcharge (%)', hint: 'Of the first item’s fee plus the surcharges above. 0 = none.', step: '0.1', max: '100', required: true },
 ];
 
-const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS, ...VOLUMETRIC_FIELDS, ...SPLIT_FIELDS, ...SURCHARGE_FIELDS];
+const EXPRESS_FIELDS = [
+  { key: 'expressSurchargeJmd', label: 'Express surcharge (J$)', hint: 'Added once per delivery. The customer always pays it, even on free-shipping items.', step: '1', required: true },
+];
+
+const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS, ...VOLUMETRIC_FIELDS, ...SPLIT_FIELDS, ...SURCHARGE_FIELDS, ...EXPRESS_FIELDS];
 const toForm = (p) => ({
   ...Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, p[key] === null || p[key] === undefined ? '' : String(Number(p[key]))])),
   volumetricEnabled: Boolean(p.volumetricEnabled),
+  expressEnabled: Boolean(p.expressEnabled),
 });
 const toBody = (form) => ({
   ...Object.fromEntries(ALL_FIELDS.map(({ key, required }) => [key, !required && form[key] === '' ? null : Number(form[key])])),
   volumetricEnabled: form.volumetricEnabled,
+  expressEnabled: form.expressEnabled,
 });
 
 function FieldGrid({ fields, form, setForm }) {
@@ -237,6 +243,18 @@ function ShippingTab() {
       </div>
 
       <div className="border-t border-slate-100 pt-4">
+        <h4 className="font-bold text-navy text-xs uppercase tracking-wide">IsleDash Express</h4>
+        <p className="text-xs text-slate-500 mt-1 mb-3">
+          Priority delivery for a surcharge. Customers only see it when a driver who can carry their order is online near the seller.
+        </p>
+        <label className="flex items-center gap-2 text-xs text-slate-700 mb-3">
+          <input type="checkbox" checked={form.expressEnabled} onChange={(e) => setForm((f) => ({ ...f, expressEnabled: e.target.checked }))} />
+          Offer IsleDash Express
+        </label>
+        <FieldGrid fields={EXPRESS_FIELDS} form={form} setForm={setForm} />
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
         <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Driver pay</h4>
         <FieldGrid fields={SPLIT_FIELDS} form={form} setForm={setForm} />
       </div>
@@ -375,6 +393,103 @@ function ZonesCard() {
   );
 }
 
+// ── Vehicles ────────────────────────────────────────────────────────────────
+
+// What each kind of vehicle may carry for IsleDash (backend:
+// lib/vehicleCapacity.ts). Drivers can say their own carries less, never
+// more; jobs are only offered to vehicles that fit.
+function VehicleLimitsCard() {
+  const { notify } = useToast();
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const toForm = (list) => list.map((r) => ({ ...r, maxWeightLb: String(r.maxWeightLb), maxLengthIn: String(r.maxLengthIn), maxWidthIn: String(r.maxWidthIn), maxHeightIn: String(r.maxHeightIn) }));
+  useEffect(() => {
+    apiRequest('/admin/settings/isledash/vehicles')
+      .then((list) => setRows(toForm(list)))
+      .catch((err) => setError(err.message));
+  }, []);
+  const set = (i, field, value) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [field]: value } : r)));
+
+  async function save(e) {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const saved = await apiRequest('/admin/settings/isledash/vehicles', {
+        method: 'PUT',
+        body: rows.map((r) => ({
+          vehicleType: r.vehicleType,
+          maxWeightLb: Number(r.maxWeightLb),
+          maxLengthIn: Number(r.maxLengthIn),
+          maxWidthIn: Number(r.maxWidthIn),
+          maxHeightIn: Number(r.maxHeightIn),
+          refrigerated: r.refrigerated,
+        })),
+      });
+      setRows(toForm(saved));
+      notify('Vehicle limits saved.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!rows) return error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null;
+  const cell = `${inputClass} w-20 py-1`;
+  return (
+    <form onSubmit={save} className="bg-white border border-slate-200 shadow-sm rounded-xl p-5 space-y-4 text-sm">
+      <div>
+        <h3 className="font-bold text-navy flex items-center gap-2">
+          <Car className="w-4 h-4" /> Vehicles
+        </h3>
+        <p className="text-xs text-slate-500 mt-1">
+          What each kind of vehicle may carry. A driver can enter smaller figures for their own vehicle, never larger. Jobs are only offered to drivers whose vehicle fits: total weight, the longest package side, and refrigeration.
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="text-xs">
+          <thead>
+            <tr className="text-left text-slate-500">
+              <th className="py-1 pr-2 font-semibold">Vehicle</th>
+              <th className="py-1 pr-2 font-semibold">Weight (lb)</th>
+              <th className="py-1 pr-2 font-semibold">Length (in)</th>
+              <th className="py-1 pr-2 font-semibold">Width (in)</th>
+              <th className="py-1 pr-2 font-semibold">Height (in)</th>
+              <th className="py-1 font-semibold">Refrigerated</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.vehicleType} className="border-t border-slate-100">
+                <td className="py-1.5 pr-2 text-slate-800">{r.label}</td>
+                {['maxWeightLb', 'maxLengthIn', 'maxWidthIn', 'maxHeightIn'].map((field) => (
+                  <td key={field} className="py-1.5 pr-2">
+                    <input type="number" min="1" step="1" required className={cell} value={r[field]} onChange={(e) => set(i, field, e.target.value)} aria-label={`${r.label} ${field}`} />
+                  </td>
+                ))}
+                <td className="py-1.5">
+                  <input type="checkbox" checked={r.refrigerated} onChange={(e) => set(i, 'refrigerated', e.target.checked)} aria-label={`${r.label} is refrigerated`} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {error && (
+        <p className="text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={saving} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg disabled:opacity-40">
+        {saving ? 'Saving…' : 'Save vehicles'}
+      </button>
+    </form>
+  );
+}
+
 // ── Payouts ─────────────────────────────────────────────────────────────────
 
 // How long withdrawals take to reach people's banks — the promise every
@@ -467,6 +582,7 @@ export default function SettingsPanel() {
         <div className="space-y-6">
           <ShippingTab />
           <ZonesCard />
+          <VehicleLimitsCard />
         </div>
       )}
       {tab === 'payouts' && <PayoutsTab />}

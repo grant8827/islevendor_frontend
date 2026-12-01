@@ -29,6 +29,8 @@ const ACTIONS = {
   'product.free_shipping_enabled': 'Free shipping offered on a product',
   'free_shipping.rules_changed': 'Free shipping rules changed',
   'free_shipping.checkout_blocked': 'Checkout stopped: seller couldn’t cover free shipping',
+  'settings.vehicle_limits_changed': 'IsleDash vehicle limits changed',
+  'dispatch.driver_assigned': 'Driver assigned by hand',
 };
 
 function detailOf(event) {
@@ -55,6 +57,14 @@ function detailOf(event) {
     return [metadata.amountJmd && `J$${Number(metadata.amountJmd).toLocaleString()}`, metadata.reference && `ref ${metadata.reference}`, metadata.transactionId, metadata.note]
       .filter(Boolean)
       .join(' · ');
+  }
+  if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
+  if (event.action === 'settings.vehicle_limits_changed') {
+    const before = Object.fromEntries((metadata.before ?? []).map((v) => [v.vehicleType, v]));
+    const changes = (metadata.after ?? [])
+      .filter((v) => JSON.stringify(v) !== JSON.stringify(before[v.vehicleType]))
+      .map((v) => `${v.label}: ${v.maxWeightLb} lb, ${v.maxLengthIn}×${v.maxWidthIn}×${v.maxHeightIn} in${v.refrigerated ? ', refrigerated' : ''}`);
+    return changes.length ? changes.join('; ') : 'No change';
   }
   if (event.action === 'product.free_shipping_enabled') return `Agreed to the free shipping terms (version ${metadata.policyVersion})`;
   if (event.action === 'free_shipping.checkout_blocked') {
@@ -127,6 +137,8 @@ const ISLEDASH_FIELD_LABELS = {
   heavyPackageLb: ['Heavy over', pounds],
   ruralSurchargeJmd: ['Rural surcharge', jmd],
   fuelSurchargePercent: ['Fuel surcharge', pct],
+  expressEnabled: ['Express', onOff],
+  expressSurchargeJmd: ['Express surcharge', jmd],
 };
 
 // "Rural: Portland, St. Thomas; Not served: none; 2 parish fees"

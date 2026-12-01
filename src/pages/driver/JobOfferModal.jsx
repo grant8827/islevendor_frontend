@@ -26,7 +26,8 @@ export default function JobOfferModal({ offer, onAccept, onDismiss }) {
       <div className="absolute inset-0 bg-black/60" />
       <div className="relative bg-white border border-slate-200 shadow-xl rounded-2xl w-full max-w-sm p-6 text-center">
         <PackageCheck className="w-10 h-10 text-primary mx-auto mb-3" />
-        <h2 className="font-bold text-navy text-lg mb-1">New delivery available!</h2>
+        <h2 className="font-bold text-navy text-lg mb-1">{offer.express ? 'New EXPRESS delivery!' : 'New delivery available!'}</h2>
+        {offer.express && <p className="text-xs font-bold text-amber-700 mb-1">The customer paid for priority — collect it right away.</p>}
         <p className="text-xs text-slate-500 mb-4">First driver to accept gets it — {secondsLeft}s left</p>
         <div className="flex gap-2">
           <button
