@@ -69,6 +69,8 @@ const jmd = (v) => (v === null || v === undefined ? 'none' : `J$${Number(v).toLo
 const miles = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} mi`);
 const pct = (v) => (v === null || v === undefined ? '—' : `${v}%`);
 const pounds = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} lb`);
+const km = (v) => (v === null || v === undefined ? 'none' : `${Number(v)} km`);
+const onOff = (v) => (v === null || v === undefined ? '—' : v ? 'on' : 'off');
 const ISLEDASH_FIELD_LABELS = {
   baseFeeJmd: ['Base fee', jmd],
   includedMiles: ['Included miles', miles],
@@ -82,6 +84,13 @@ const ISLEDASH_FIELD_LABELS = {
   includedWeightLb: ['Included weight', pounds],
   perPoundJmd: ['Per pound', jmd],
   maxWeightLb: ['Max weight', pounds],
+  // From 2026-12-01 distance is in km; the mile entries above stay for older log rows.
+  includedKm: ['Included km', km],
+  perKmJmd: ['Per km', jmd],
+  maxKm: ['Furthest delivery', km],
+  volumetricEnabled: ['Volumetric pricing', onOff],
+  volumetricDivisor: ['Volumetric divisor', sameValue],
+  driverSharePercent: ["Driver's share", pct],
 };
 
 // The append-only record of privileged actions — who did what, to which

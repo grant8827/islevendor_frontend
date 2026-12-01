@@ -3,7 +3,7 @@ import { Banknote, Calculator, Truck } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { inputClass } from './adminFormat.js';
-import { beyondLimit, chargesByWeight, distanceFee, extraItemFee, money, overWeightLimit, roadMiles, weightFee } from '../../lib/isleDashPricing.js';
+import { beyondLimit, chargesByWeight, distanceFee, extraItemFee, money, overWeightLimit, roadKm, splitFee, weightFee } from '../../lib/isleDashPricing.js';
 
 // Platform-wide settings, one tab per area. More tabs will join Shipping and
 // Payouts; add them to TABS.
@@ -19,14 +19,14 @@ const TABS = [
 // buyer's; with no pin on either side the fallback fee applies.
 const PRICING_FIELDS = [
   { key: 'baseFeeJmd', label: 'Base fee (J$)', hint: 'Charged on every IsleDash delivery.', step: '1', required: true },
-  { key: 'includedMiles', label: 'Miles included in the base fee', hint: 'No per-mile charge until a delivery goes further than this.', step: '0.1', required: true },
-  { key: 'perMileJmd', label: 'Price per mile (J$)', hint: 'For each mile after the included miles. 0 = a flat fee.', step: '1', required: true },
+  { key: 'includedKm', label: 'Km included in the base fee', hint: 'No per-km charge until a delivery goes further than this.', step: '0.1', required: true },
+  { key: 'perKmJmd', label: 'Price per km (J$)', hint: 'For each km after the included km. 0 = a flat fee.', step: '1', required: true },
   { key: 'minFeeJmd', label: 'Minimum fee (J$)', hint: 'A delivery never costs less than this.', step: '1', required: true },
   { key: 'maxFeeJmd', label: 'Maximum fee (J$)', hint: 'Optional cap for long trips. Leave blank for no cap.', step: '1', required: false },
-  { key: 'maxMiles', label: 'Furthest delivery (miles)', hint: "Optional. Further than this, IsleDash isn't offered. Blank = no limit.", step: '0.1', required: false },
+  { key: 'maxKm', label: 'Furthest delivery (km)', hint: "Optional. Further than this, IsleDash isn't offered. Blank = no limit.", step: '0.1', required: false },
   { key: 'extraItemPercent', label: 'Each extra item costs (% of the fee)', hint: 'For further items from the same seller in one checkout. 50 = half price. Not used once a price per pound is set.', step: '1', max: '100', required: true },
   { key: 'fallbackFeeJmd', label: 'Fallback fee (J$)', hint: "Charged when the buyer or the seller hasn't placed a map pin, so distance can't be measured.", step: '1', required: true },
-  { key: 'roadAdjustPercent', label: 'Road distance adjustment (%)', hint: "Added to the straight-line distance, since roads don't run straight. 30 = 10 mi on the map is priced as 13.", step: '1', max: '200', required: true },
+  { key: 'roadAdjustPercent', label: 'Road distance adjustment (%)', hint: "Added to the straight-line distance, since roads don't run straight. 30 = 10 km on the map is priced as 13.", step: '1', max: '200', required: true },
 ];
 
 // Weight: everything one seller sends in a delivery is weighed together,
@@ -37,20 +37,49 @@ const WEIGHT_FIELDS = [
   { key: 'maxWeightLb', label: 'Heaviest delivery (lb)', hint: "Optional. Heavier than this, IsleDash isn't offered. Blank = no limit.", step: '0.1', required: false },
 ];
 
-const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS];
-const toForm = (p) => Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, p[key] === null || p[key] === undefined ? '' : String(Number(p[key]))]));
-const toBody = (form) => Object.fromEntries(ALL_FIELDS.map(({ key, required }) => [key, !required && form[key] === '' ? null : Number(form[key])]));
+// Volumetric weight: a big, light package is charged by its size. Uses the
+// dimensions sellers enter on each product.
+const VOLUMETRIC_FIELDS = [
+  { key: 'volumetricDivisor', label: 'Volumetric divisor', hint: 'Cubic inches per pound: length × width × height ÷ this. 139 is the common courier figure; a bigger number is kinder to bulky items.', step: '1', min: '1', required: true },
+];
+
+// How each IsleDash fee is shared between the driver and IsleVendor.
+const SPLIT_FIELDS = [
+  { key: 'driverSharePercent', label: 'Driver’s share (%)', hint: 'Of every IsleDash fee, paid to the driver on delivery. IsleVendor keeps the rest. Orders already placed keep their split.', step: '1', max: '100', required: true },
+];
+
+// The rate card proposed in the shipping epic. Filled into the form, not
+// saved, so the admin reviews it first. The driver's 80% only comes with the
+// higher base fee, so drivers earn more per trip than at 100% of J$300.
+const PROPOSED_RATE_CARD = {
+  baseFeeJmd: '500',
+  includedKm: '5',
+  perKmJmd: '60',
+  includedWeightLb: '10',
+  perPoundJmd: '95',
+  driverSharePercent: '80',
+};
+
+const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS, ...VOLUMETRIC_FIELDS, ...SPLIT_FIELDS];
+const toForm = (p) => ({
+  ...Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, p[key] === null || p[key] === undefined ? '' : String(Number(p[key]))])),
+  volumetricEnabled: Boolean(p.volumetricEnabled),
+});
+const toBody = (form) => ({
+  ...Object.fromEntries(ALL_FIELDS.map(({ key, required }) => [key, !required && form[key] === '' ? null : Number(form[key])])),
+  volumetricEnabled: form.volumetricEnabled,
+});
 
 function FieldGrid({ fields, form, setForm }) {
   return (
     <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
-      {fields.map(({ key, label, hint, step, max, required }) => (
+      {fields.map(({ key, label, hint, step, min = '0', max, required }) => (
         <label key={key} className="block text-xs text-slate-600">
           {label}
           {!required && <span className="text-slate-400"> (optional)</span>}
           <input
             type="number"
-            min="0"
+            min={min}
             max={max}
             step={step}
             required={required}
@@ -66,12 +95,13 @@ function FieldGrid({ fields, form, setForm }) {
 }
 
 function PricePreview({ pricing }) {
-  const [mapMiles, setMapMiles] = useState('10');
+  const [mapKm, setMapKm] = useState('10');
   const [pounds, setPounds] = useState('5');
-  const miles = roadMiles(pricing, Number(mapMiles) || 0);
+  const km = roadKm(pricing, Number(mapKm) || 0);
   const weight = Number(pounds) || 0;
   const forWeight = weightFee(pricing, weight);
-  const fee = distanceFee(pricing, miles) + forWeight;
+  const fee = distanceFee(pricing, km) + forWeight;
+  const split = splitFee(pricing, fee);
   const byWeight = chargesByWeight(pricing);
   const extra = byWeight ? 0 : extraItemFee(pricing, fee);
 
@@ -82,21 +112,21 @@ function PricePreview({ pricing }) {
       </p>
       <label className="flex items-center gap-2 text-xs text-slate-600">
         A buyer
-        <input type="number" min="0" step="0.1" className={`${inputClass} w-20 py-1`} value={mapMiles} onChange={(e) => setMapMiles(e.target.value)} />
-        miles away on the map, ordering
+        <input type="number" min="0" step="0.1" className={`${inputClass} w-20 py-1`} value={mapKm} onChange={(e) => setMapKm(e.target.value)} />
+        km away on the map, ordering
         <input type="number" min="0" step="0.1" className={`${inputClass} w-20 py-1`} value={pounds} onChange={(e) => setPounds(e.target.value)} />
         lb in all
       </label>
-      {beyondLimit(pricing, miles) ? (
+      {beyondLimit(pricing, km) ? (
         <p className="text-xs text-red-700">
-          Priced as {miles} road miles — further than the {pricing.maxMiles} mi limit, so IsleDash isn't offered.
+          Priced as {km} road km — further than the {pricing.maxKm} km limit, so IsleDash isn't offered.
         </p>
       ) : overWeightLimit(pricing, weight) ? (
         <p className="text-xs text-red-700">Heavier than the {pricing.maxWeightLb} lb limit, so IsleDash isn't offered.</p>
       ) : (
         <div className="text-xs text-slate-700">
           <p className="mb-1 text-slate-500">
-            Priced as {miles} road miles{forWeight > 0 && <>, plus {money(forWeight)} for weight</>}.
+            Priced as {km} road km{forWeight > 0 && <>, plus {money(forWeight)} for weight</>}.
           </p>
           {byWeight ? (
             <p>
@@ -109,6 +139,9 @@ function PricePreview({ pricing }) {
               <li>3 items: <strong>{money(fee + extra * 2)}</strong></li>
             </ul>
           )}
+          <p className="mt-1 text-slate-500">
+            Of {money(fee)}: driver {money(split.driver)}, IsleVendor {money(split.platform)}.
+          </p>
         </div>
       )}
       <p className="text-[11px] text-slate-500">No map pin on either side: {money(pricing.fallbackFeeJmd || 0)} for the first item.</p>
@@ -151,8 +184,16 @@ function ShippingTab() {
           <Truck className="w-4 h-4" /> IsleDash delivery pricing
         </h3>
         <p className="text-xs text-slate-500 mt-1">
-          What customers pay when they choose IsleDash, for every seller that offers it. It's measured from the store or warehouse's map pin to the buyer's. The fee goes to the driver. Orders already placed keep what they were charged.
+          What customers pay when they choose IsleDash, for every seller that offers it. It's measured from the store or warehouse's map pin to the buyer's, in km. The fee is shared between the driver and IsleVendor (below). Orders already placed keep what they were charged.
         </p>
+        <button
+          type="button"
+          onClick={() => setForm((f) => ({ ...f, ...PROPOSED_RATE_CARD }))}
+          className="mt-2 text-xs font-bold text-primary hover:underline"
+        >
+          Fill in the proposed rate card (J$500 base, 5 km included, J$60/km, 10 lb included, J$95/lb, driver 80%)
+        </button>
+        <p className="text-[11px] text-slate-400">Fills the form only. Review it, then Save.</p>
       </div>
 
       <FieldGrid fields={PRICING_FIELDS} form={form} setForm={setForm} />
@@ -163,6 +204,23 @@ function ShippingTab() {
           Everything a buyer gets from one seller in a delivery is weighed together, using the weight sellers enter on each product. Products without a weight count as 0 lb.
         </p>
         <FieldGrid fields={WEIGHT_FIELDS} form={form} setForm={setForm} />
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
+        <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Package size (volumetric weight)</h4>
+        <p className="text-xs text-slate-500 mt-1 mb-3">
+          When on, a package is charged at its size-based weight if that's more than its actual weight (product + packaging). Only products with all three dimensions are affected.
+        </p>
+        <label className="flex items-center gap-2 text-xs text-slate-700 mb-3">
+          <input type="checkbox" checked={form.volumetricEnabled} onChange={(e) => setForm((f) => ({ ...f, volumetricEnabled: e.target.checked }))} />
+          Charge bulky packages by size
+        </label>
+        <FieldGrid fields={VOLUMETRIC_FIELDS} form={form} setForm={setForm} />
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
+        <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Driver pay</h4>
+        <FieldGrid fields={SPLIT_FIELDS} form={form} setForm={setForm} />
       </div>
 
       <PricePreview pricing={form} />

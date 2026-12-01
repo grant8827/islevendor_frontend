@@ -6,23 +6,29 @@ export const money = (n) => `J$${Number(n).toLocaleString(undefined, { maximumFr
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 
-/** The first item's fee for `roadMiles` (already road-adjusted). */
-export function distanceFee(p, roadMiles) {
-  const charged = Math.max(roadMiles - (num(p.includedMiles) ?? 0), 0);
-  let fee = (num(p.baseFeeJmd) ?? 0) + charged * (num(p.perMileJmd) ?? 0);
+/** The first item's fee for `roadKm` (already road-adjusted). */
+export function distanceFee(p, roadKm) {
+  const charged = Math.max(roadKm - (num(p.includedKm) ?? 0), 0);
+  let fee = (num(p.baseFeeJmd) ?? 0) + charged * (num(p.perKmJmd) ?? 0);
   fee = Math.max(fee, num(p.minFeeJmd) ?? 0);
   if (num(p.maxFeeJmd) !== null) fee = Math.min(fee, num(p.maxFeeJmd));
   return Math.round(fee);
 }
 
-/** Straight-line miles turned into the road miles a delivery is priced for. */
-export function roadMiles(p, straightMiles) {
-  return Math.round((straightMiles * (100 + (num(p.roadAdjustPercent) ?? 0))) / 10) / 10;
+/** Straight-line km turned into the road km a delivery is priced for. */
+export function roadKm(p, straightKm) {
+  return Math.round((straightKm * (100 + (num(p.roadAdjustPercent) ?? 0))) / 10) / 10;
 }
 
-/** Whether `roadMiles` is further than IsleDash goes. */
-export function beyondLimit(p, miles) {
-  return num(p.maxMiles) !== null && miles > num(p.maxMiles);
+/** Whether `roadKm` is further than IsleDash goes. */
+export function beyondLimit(p, km) {
+  return num(p.maxKm) !== null && km > num(p.maxKm);
+}
+
+/** How a fee is shared: the driver's part (rounded down to the cent) and IsleVendor's. */
+export function splitFee(p, fee) {
+  const driver = Math.floor(fee * (num(p.driverSharePercent) ?? 100)) / 100;
+  return { driver, platform: Math.round((fee - driver) * 100) / 100 };
 }
 
 /** What each further item from the same seller costs, for a first-item `fee`. */
@@ -52,13 +58,13 @@ export function describeWeight(p) {
   return parts.length ? parts.join('; ') : null;
 }
 
-/** A one-line summary for sellers: "J$300 covers the first 3 mi, then J$60 a mile (J$300–J$2,500)". */
+/** A one-line summary for sellers: "J$500 covers the first 5 km, then J$60 a km (J$500–J$2,500)". */
 export function describePricing(p) {
   if (!p) return null;
-  const perMile = num(p.perMileJmd) ?? 0;
-  if (perMile === 0) return `${money(p.baseFeeJmd)} per delivery`;
-  const included = num(p.includedMiles) ?? 0;
-  const parts = [included > 0 ? `${money(p.baseFeeJmd)} covers the first ${included} mi, then ${money(perMile)} a mile` : `${money(p.baseFeeJmd)} plus ${money(perMile)} a mile`];
+  const perKm = num(p.perKmJmd) ?? 0;
+  if (perKm === 0) return `${money(p.baseFeeJmd)} per delivery`;
+  const included = num(p.includedKm) ?? 0;
+  const parts = [included > 0 ? `${money(p.baseFeeJmd)} covers the first ${included} km, then ${money(perKm)} a km` : `${money(p.baseFeeJmd)} plus ${money(perKm)} a km`];
   const min = num(p.minFeeJmd) ?? 0;
   const max = num(p.maxFeeJmd);
   if (min > 0 && max !== null) parts.push(`(${money(min)}–${money(max)})`);
