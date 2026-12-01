@@ -25,6 +25,10 @@ const ACTIONS = {
   'payment.refunded': 'Payment marked refunded',
   'pay.connection_tested': 'WiPay connection tested',
   'pay.report_exported': 'Financial report exported',
+  'settings.isledash_zones_changed': 'IsleDash parishes changed',
+  'product.free_shipping_enabled': 'Free shipping offered on a product',
+  'free_shipping.rules_changed': 'Free shipping rules changed',
+  'free_shipping.checkout_blocked': 'Checkout stopped: seller couldn’t cover free shipping',
 };
 
 function detailOf(event) {
@@ -52,6 +56,11 @@ function detailOf(event) {
       .filter(Boolean)
       .join(' · ');
   }
+  if (event.action === 'product.free_shipping_enabled') return `Agreed to the free shipping terms (version ${metadata.policyVersion})`;
+  if (event.action === 'free_shipping.checkout_blocked') {
+    return `${(metadata.products ?? []).join(', ')}: delivery J$${Number(metadata.vendorJmd).toLocaleString()}, earnings J$${Number(metadata.proceedsJmd).toLocaleString()}`;
+  }
+  if (event.action === 'free_shipping.rules_changed') return describeFreeShippingChange(metadata.before, metadata.after);
   if (event.action === 'settings.isledash_zones_changed') return `${describeZones(metadata.before)} → ${describeZones(metadata.after)}`;
   if (event.action === 'settings.isledash_rate_changed') {
     // Only what changed: "Per mile J$0 → J$60; Max fee none → J$2,500".
@@ -62,6 +71,24 @@ function detailOf(event) {
   }
   if (event.action === 'admin.created') return `${metadata.email} (by ${metadata.provisionedBy})`;
   return JSON.stringify(metadata);
+}
+
+// Only the free-shipping rules that changed: "Min order none → J$5,000".
+const FREE_SHIPPING_LABELS = {
+  freeShippingMethods: ['Methods', (v) => (v?.length ? v.join(', ') : 'none')],
+  freeShippingParishes: ['Parishes', (v) => (v?.length ? v.join(', ') : 'all')],
+  freeShippingMaxKm: ['Within', (v) => (v === null || v === undefined ? 'any distance' : `${Number(v)} km`)],
+  freeShippingMinOrderJmd: ['Min order', (v) => jmd(v)],
+  freeShippingMaxWeightLb: ['Up to', (v) => pounds(v)],
+  freeShippingStartsAt: ['Starts', (v) => (v ? new Date(v).toLocaleDateString() : 'none')],
+  freeShippingEndsAt: ['Ends', (v) => (v ? new Date(v).toLocaleDateString() : 'none')],
+  freeShippingMaxFundedJmd: ['Most paid per delivery', (v) => jmd(v)],
+};
+function describeFreeShippingChange(before = {}, after = {}) {
+  const changes = Object.entries(FREE_SHIPPING_LABELS)
+    .filter(([key]) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    .map(([key, [label, show]]) => `${label} ${show(before[key])} → ${show(after[key])}`);
+  return changes.length ? changes.join('; ') : 'No change';
 }
 
 // "300", "300.00" and 300 are the same value; null and missing are "none".

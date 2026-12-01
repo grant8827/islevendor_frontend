@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Calculator, Package } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Calculator, Gift, Package } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { money } from '../../lib/isleDashPricing.js';
 
@@ -37,6 +37,13 @@ export const EMPTY_SHIPPING = {
   isFragile: false,
   isPerishable: false,
   needsRefrigeration: false,
+  // Vendor-funded free shipping (backend lib/freeShipping.ts). Turning it on
+  // needs the policy agreed to, unless the product already has it for the
+  // current version (acknowledgedVersion).
+  offersFreeShipping: false,
+  freeShippingAcknowledged: false,
+  freeShippingPolicyVersion: null,
+  acknowledgedVersion: null,
 };
 
 const shown = (v) => (v === null || v === undefined ? '' : String(Number(v)));
@@ -54,6 +61,8 @@ export function shippingFromProduct(p) {
     isFragile: Boolean(p.isFragile),
     isPerishable: Boolean(p.isPerishable),
     needsRefrigeration: Boolean(p.needsRefrigeration),
+    offersFreeShipping: Boolean(p.offersFreeShipping),
+    acknowledgedVersion: p.offersFreeShipping ? p.freeShippingPolicyVersion || null : null,
   };
 }
 
@@ -73,7 +82,23 @@ export function shippingToBody(s) {
     isFragile: s.isFragile,
     isPerishable: s.isPerishable,
     needsRefrigeration: s.needsRefrigeration,
+    offersFreeShipping: s.offersFreeShipping,
+    ...(s.offersFreeShipping && s.freeShippingAcknowledged ? { freeShippingAcknowledged: true, freeShippingPolicyVersion: s.freeShippingPolicyVersion } : {}),
   };
+}
+
+// The free-shipping wording, fetched once per page.
+let policyRequest = null;
+function useFreeShippingPolicy() {
+  const [policy, setPolicy] = useState(null);
+  useEffect(() => {
+    policyRequest ??= apiRequest('/shipping/free-shipping/policy').catch((err) => {
+      policyRequest = null;
+      throw err;
+    });
+    policyRequest.then(setPolicy).catch(() => setPolicy(null));
+  }, []);
+  return policy;
 }
 
 const inputClass = 'w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-secondary';
@@ -88,6 +113,8 @@ const selectClass = 'bg-white border border-slate-300 rounded-lg px-2 py-2 text-
 export default function ProductShippingSection({ value, onChange, from, priceJmd }) {
   const set = (field) => (e) => onChange({ ...value, [field]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const body = shippingToBody(value);
+  const policy = useFreeShippingPolicy();
+  const agreedAlready = policy && value.acknowledgedVersion === policy.version;
   const actualLb = (body.weightLb ?? 0) + (body.packagingWeightLb ?? 0);
 
   return (
@@ -170,6 +197,40 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
         </div>
       </div>
 
+      <div className="border-t border-slate-100 pt-3 space-y-2">
+        <label className="flex items-center gap-2 text-sm font-bold text-slate-800">
+          <input
+            type="checkbox"
+            checked={value.offersFreeShipping}
+            onChange={(e) => onChange({ ...value, offersFreeShipping: e.target.checked, freeShippingAcknowledged: false })}
+            className="accent-primary"
+          />
+          <Gift className="w-4 h-4 text-primary" /> Offer Free Shipping to Customers
+        </label>
+        {value.offersFreeShipping && (
+          <>
+            {!agreedAlready && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-2">
+                <p>{policy ? policy.acknowledgment : 'Loading the free shipping terms…'}</p>
+                <label className="flex items-center gap-2 font-bold">
+                  <input
+                    type="checkbox"
+                    required
+                    disabled={!policy}
+                    checked={value.freeShippingAcknowledged}
+                    onChange={(e) => onChange({ ...value, freeShippingAcknowledged: e.target.checked, freeShippingPolicyVersion: policy?.version ?? null })}
+                  />
+                  I understand and agree
+                </label>
+              </div>
+            )}
+            <p className="text-[11px] text-slate-500">
+              Customers see a Free Shipping badge. Which deliveries ship free (distance, parishes, minimum order, dates, the most you pay) is set in the Shipping tab.
+            </p>
+          </>
+        )}
+      </div>
+
       {from?.id && <ShippingPreview from={from} body={body} priceJmd={priceJmd} />}
     </fieldset>
   );
@@ -242,8 +303,21 @@ function ShippingPreview({ from, body, priceJmd }) {
                 <p className="text-slate-500">Includes {result.breakdown.charges.map((c) => `${c.label.toLowerCase()} ${money(c.amountJmd)}`).join(', ')}.</p>
               )}
               <p className="text-slate-500">
-                Of that, the driver gets {money(result.driverJmd)} and IsleVendor {money(result.platformJmd)}. You're not charged for delivery.
+                Of that, the driver gets {money(result.driverJmd)} and IsleVendor {money(result.platformJmd)}.
+                {!result.freeShipping?.applies && " You're not charged for delivery."}
               </p>
+              {result.freeShipping?.applies && (
+                <p className="text-slate-700">
+                  With free shipping the customer pays {money(result.freeShipping.customerPaysJmd)} and <strong>you pay {money(result.freeShipping.sellerPaysJmd)}</strong>
+                  {result.freeShipping.capped && ' (your limit per delivery)'}, taken from this sale's earnings
+                  {result.freeShipping.netJmd !== null && (
+                    <>
+                      {' '}— you'd keep about <strong>{money(result.freeShipping.netJmd)}</strong> of {money(result.freeShipping.proceedsJmd)}
+                    </>
+                  )}
+                  .
+                </p>
+              )}
             </>
           ) : (
             <p className="text-red-700">IsleDash can't take this delivery.</p>

@@ -7,7 +7,7 @@ import { ShoppingCart, ImageOff } from 'lucide-react';
 //  - `openInNewTab`: product links open beside the dashboard instead of over it
 //  - `flat`: square corners, no shadows, background or border (the full-width home page grid)
 export default function ProductCard({ listing, onAddToCart, showMetadata = true, action, details, openInNewTab = false, flat = false }) {
-  const { masterProduct, store, retailPriceJmd, originalPriceJmd, discountPercent = 0, shipFromParish } = listing;
+  const { masterProduct, store, retailPriceJmd, originalPriceJmd, discountPercent = 0, shipFromParish, freeShipping } = listing;
   const inStock = masterProduct.stockQuantity > 0;
   const linkProps = openInNewTab ? { target: '_blank', rel: 'noreferrer' } : {};
 
@@ -61,6 +61,12 @@ export default function ProductCard({ listing, onAddToCart, showMetadata = true,
               {inStock ? `Ships from ${shipFromParish || 'Jamaica'}` : 'Out of stock'}
             </span>
           </div>
+          {/* Set by the seller, who pays the delivery; the terms are on the product page. */}
+          {freeShipping && (
+            <span className="inline-block bg-emerald-600 text-white text-[10px] font-black px-2 py-0.5 rounded" title={freeShipping.terms.join(' · ')}>
+              Free Shipping
+            </span>
+          )}
 
           {details ?? (showMetadata && (
             <div className="bg-slate-50 p-2 rounded text-[11px] text-slate-600 border border-slate-100">

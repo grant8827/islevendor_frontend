@@ -121,7 +121,7 @@ export default function ProductDetailPage() {
     );
   }
 
-  const { masterProduct, store, retailPriceJmd, originalPriceJmd, discountPercent = 0, shipFromParish, rating, moreFromSeller, recommended } = listing;
+  const { masterProduct, store, retailPriceJmd, originalPriceJmd, discountPercent = 0, shipFromParish, freeShipping, rating, moreFromSeller, recommended } = listing;
   const images = masterProduct.images?.length ? masterProduct.images : masterProduct.imageUrl ? [masterProduct.imageUrl] : [];
   const inStock = masterProduct.stockQuantity > 0;
 
@@ -250,6 +250,19 @@ export default function ProductDetailPage() {
                   : 'Out of stock'}
               </span>
             </div>
+
+            {freeShipping && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-900">
+                <p className="font-black text-emerald-700 mb-1">Free Shipping</p>
+                <p className="mb-1">The seller pays for delivery of this item when:</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {freeShipping.terms.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+                <p className="mt-1 text-emerald-800/80">Your cart shows exactly what you'll pay before checkout.</p>
+              </div>
+            )}
 
             <div className="bg-slate-50 p-3 rounded-lg text-xs text-slate-600 border border-slate-100">
               Sold by <strong className="text-slate-800">{store.storeName}</strong>

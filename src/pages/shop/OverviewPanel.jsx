@@ -3,7 +3,8 @@ import RevenueAnalytics from '../../components/dashboard/analytics/RevenueAnalyt
 
 // A shop sells its own stock directly, so an order's resellerMarginJmd is the
 // shop's full item revenue (see ledger.service.ts).
-const earningOf = (order) => Number(order.resellerMarginJmd);
+// Less any free shipping the shop paid (items carry none, so count 0).
+const earningOf = (order) => Number(order.resellerMarginJmd) - Number(order.vendorShippingJmd ?? 0);
 
 export default function OverviewPanel({ shop, stats }) {
   return (

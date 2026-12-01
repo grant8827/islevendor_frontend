@@ -6,6 +6,7 @@ import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
 import DashboardSidebar from '../../components/dashboard/DashboardSidebar.jsx';
 import ApprovalBanner from '../../components/dashboard/ApprovalBanner.jsx';
 import DeliveryOptionsCard from '../../components/dashboard/DeliveryOptionsCard.jsx';
+import FreeShippingCard from '../../components/dashboard/FreeShippingCard.jsx';
 import StoreLocationCard from '../../components/dashboard/StoreLocationCard.jsx';
 import OrdersPanel from '../../components/dashboard/OrdersPanel.jsx';
 import FeedbackPanel from '../../components/dashboard/FeedbackPanel.jsx';
@@ -242,6 +243,12 @@ export default function WarehouseDashboard() {
                   pickupLocation={`${warehouse.addressLine}, ${warehouse.parish}`}
                   readOnly={isStaff}
                   onSaved={() => loadWarehouses(warehouse.id)}
+                />
+                <FreeShippingCard
+                  key={`free-${warehouse.id}-${warehouse.offersIsleDash}-${warehouse.offersSellerDelivery}`}
+                  kind="warehouse"
+                  id={warehouse.id}
+                  readOnly={isStaff}
                 />
               </div>
             </div>
