@@ -81,7 +81,12 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
     try {
       await apiRequest(`/dispatch/orders/${courierFor.orderId}/courier`, {
         method: 'PUT',
-        body: { courierName: courierFor.courierName, trackingNumber: courierFor.trackingNumber || null, trackingUrl: courierFor.trackingUrl || null },
+        body: {
+          courierName: courierFor.courierName,
+          trackingNumber: courierFor.trackingNumber || null,
+          trackingUrl: courierFor.trackingUrl || null,
+          courierCostJmd: courierFor.courierCostJmd === '' ? null : Number(courierFor.courierCostJmd),
+        },
       });
       notify('Courier details saved — the customer can see them.');
       setCourierFor(null);
@@ -194,7 +199,15 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                   )}
                   <button
                     type="button"
-                    onClick={() => setCourierFor({ orderId: order.id, courierName: order.courierName ?? '', trackingNumber: order.trackingNumber ?? '', trackingUrl: order.trackingUrl ?? '' })}
+                    onClick={() =>
+                      setCourierFor({
+                        orderId: order.id,
+                        courierName: order.courierName ?? '',
+                        trackingNumber: order.trackingNumber ?? '',
+                        trackingUrl: order.trackingUrl ?? '',
+                        courierCostJmd: order.courierCostJmd == null ? '' : String(Number(order.courierCostJmd)),
+                      })
+                    }
                     className="font-bold text-primary hover:underline"
                   >
                     {order.courierName ? 'Edit' : 'Add courier'}
@@ -250,12 +263,14 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
               ['courierName', 'Courier', true, 'e.g. Knutsford Express'],
               ['trackingNumber', 'Tracking number', false, ''],
               ['trackingUrl', 'Tracking link', false, 'https://…'],
+              ['courierCostJmd', 'What you paid them (J$, optional, for your report)', false, ''],
             ].map(([field, label, required, placeholder]) => (
               <label key={field} className="block text-xs text-slate-500">
                 {label}
                 <input
                   className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1"
-                  type={field === 'trackingUrl' ? 'url' : 'text'}
+                  type={field === 'trackingUrl' ? 'url' : field === 'courierCostJmd' ? 'number' : 'text'}
+                  min={field === 'courierCostJmd' ? '0' : undefined}
                   required={required}
                   placeholder={placeholder}
                   value={courierFor[field]}

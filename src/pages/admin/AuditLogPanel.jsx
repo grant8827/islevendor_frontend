@@ -31,6 +31,7 @@ const ACTIONS = {
   'free_shipping.checkout_blocked': 'Checkout stopped: seller couldn’t cover free shipping',
   'settings.vehicle_limits_changed': 'IsleDash vehicle limits changed',
   'dispatch.driver_assigned': 'Driver assigned by hand',
+  'shipping.report_exported': 'Shipping report exported',
 };
 
 function detailOf(event) {
@@ -58,6 +59,7 @@ function detailOf(event) {
       .filter(Boolean)
       .join(' · ');
   }
+  if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
   if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
   if (event.action === 'settings.vehicle_limits_changed') {
     const before = Object.fromEntries((metadata.before ?? []).map((v) => [v.vehicleType, v]));
