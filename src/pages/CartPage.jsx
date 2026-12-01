@@ -32,6 +32,7 @@ export default function CartPage() {
   // re-asked whenever the pin changes — checkout sends the same pin.
   const pinLatitude = delivery.pin?.latitude ?? null;
   const pinLongitude = delivery.pin?.longitude ?? null;
+  const deliveryParish = delivery.parish || null;
 
   const loadQuote = useCallback(() => {
     if (items.length === 0) return;
@@ -43,6 +44,7 @@ export default function CartPage() {
       body: {
         items: items.map(({ kind, storeId, masterProductId, quantity }) => ({ kind, storeId, masterProductId, quantity })),
         deliveryLocation: pinLatitude !== null && pinLongitude !== null ? { latitude: pinLatitude, longitude: pinLongitude } : null,
+        deliveryParish,
       },
     })
       .then((data) => {
@@ -61,7 +63,7 @@ export default function CartPage() {
       .catch((err) => {
         if (id === requestId.current) setQuoteError(err.message);
       });
-  }, [items, pinLatitude, pinLongitude]);
+  }, [items, pinLatitude, pinLongitude, deliveryParish]);
 
   useEffect(loadQuote, [loadQuote]);
 

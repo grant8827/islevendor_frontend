@@ -5,13 +5,16 @@ import { apiRequest } from '../api/client.js';
  * The delivery address at checkout, filled in from the customer's saved
  * address (with its map pin). Typing a different address drops the saved
  * pin, so a driver is never sent to the wrong place; a pin from "Use my
- * current location" stays. `payload` is what to send with the order.
+ * current location" stays. The parish (for IsleDash's parish rates and
+ * rural surcharge) starts as the saved address's. `payload` is what to send
+ * with the order.
  */
 export function useDeliveryAddress(user) {
   const [text, setTextState] = useState('');
   const [pin, setPin] = useState(null);
   const [pinFromSaved, setPinFromSaved] = useState(false);
   const [saved, setSaved] = useState(null);
+  const [parish, setParish] = useState('');
   const textRef = useRef('');
   textRef.current = text;
 
@@ -22,6 +25,7 @@ export function useDeliveryAddress(user) {
       .then(({ address }) => {
         if (cancelled || !address) return;
         setSaved(address);
+        setParish((current) => current || address.parish || '');
         // Only fill in an empty box: never overwrite what they've typed.
         if (textRef.current) return;
         setTextState(address.formatted);
@@ -47,11 +51,14 @@ export function useDeliveryAddress(user) {
     setTextState(saved.formatted);
     setPin(saved.location);
     setPinFromSaved(!!saved.location);
+    setParish(saved.parish || '');
   }
 
   return {
     text,
     setText,
+    parish,
+    setParish,
     pin,
     setCurrentPin: (location) => {
       setPin(location);
@@ -66,7 +73,11 @@ export function useDeliveryAddress(user) {
     applySaved,
     payload: (needsAddress) =>
       needsAddress
-        ? { deliveryAddress: text.trim(), deliveryLocation: pin ? { latitude: pin.latitude, longitude: pin.longitude } : null }
+        ? {
+            deliveryAddress: text.trim(),
+            deliveryLocation: pin ? { latitude: pin.latitude, longitude: pin.longitude } : null,
+            deliveryParish: parish || null,
+          }
         : {},
   };
 }

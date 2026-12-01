@@ -229,9 +229,18 @@ function ShippingPreview({ from, body, priceJmd }) {
           {result.available ? (
             <>
               <p>
-                {result.distanceKm ? <>About {result.distanceKm} km by road. </> : <>Standard fee (no distance). </>}
+                {result.breakdown?.basis === 'parish_rate' ? (
+                  <>Fixed parish rate. </>
+                ) : result.distanceKm ? (
+                  <>About {result.distanceKm} km by road. </>
+                ) : (
+                  <>Standard fee (no distance). </>
+                )}
                 Customer pays <strong>{money(result.feeJmd)}</strong> for IsleDash delivery.
               </p>
+              {result.breakdown?.charges?.length > 0 && (
+                <p className="text-slate-500">Includes {result.breakdown.charges.map((c) => `${c.label.toLowerCase()} ${money(c.amountJmd)}`).join(', ')}.</p>
+              )}
               <p className="text-slate-500">
                 Of that, the driver gets {money(result.driverJmd)} and IsleVendor {money(result.platformJmd)}. You're not charged for delivery.
               </p>

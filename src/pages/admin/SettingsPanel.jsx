@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Banknote, Calculator, Truck } from 'lucide-react';
+import { Banknote, Calculator, MapPinned, Plus, Trash2, Truck } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { inputClass } from './adminFormat.js';
@@ -60,7 +60,19 @@ const PROPOSED_RATE_CARD = {
   driverSharePercent: '80',
 };
 
-const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS, ...VOLUMETRIC_FIELDS, ...SPLIT_FIELDS];
+// Charged once per delivery when they apply, never per item. 0 = off.
+const SURCHARGE_FIELDS = [
+  { key: 'fragileSurchargeJmd', label: 'Fragile (J$)', hint: 'When any item in the delivery is marked fragile.', step: '1', required: true },
+  { key: 'refrigerationSurchargeJmd', label: 'Refrigerated (J$)', hint: 'When any item needs refrigeration.', step: '1', required: true },
+  { key: 'oversizedSurchargeJmd', label: 'Oversized package (J$)', hint: 'When any package has a side longer than the limit below.', step: '1', required: true },
+  { key: 'oversizedSideIn', label: 'Oversized when a side is over (inches)', hint: 'Optional. Blank = no oversized surcharge.', step: '1', required: false },
+  { key: 'heavySurchargeJmd', label: 'Heavy package (J$)', hint: 'When any single package weighs more than the limit below.', step: '1', required: true },
+  { key: 'heavyPackageLb', label: 'Heavy when a package is over (lb)', hint: 'Optional. Blank = no heavy surcharge.', step: '1', required: false },
+  { key: 'ruralSurchargeJmd', label: 'Rural area (J$)', hint: 'When the buyer is in a parish marked rural (Parishes, below).', step: '1', required: true },
+  { key: 'fuelSurchargePercent', label: 'Fuel surcharge (%)', hint: 'Of the first item’s fee plus the surcharges above. 0 = none.', step: '0.1', max: '100', required: true },
+];
+
+const ALL_FIELDS = [...PRICING_FIELDS, ...WEIGHT_FIELDS, ...VOLUMETRIC_FIELDS, ...SPLIT_FIELDS, ...SURCHARGE_FIELDS];
 const toForm = (p) => ({
   ...Object.fromEntries(ALL_FIELDS.map(({ key }) => [key, p[key] === null || p[key] === undefined ? '' : String(Number(p[key]))])),
   volumetricEnabled: Boolean(p.volumetricEnabled),
@@ -219,6 +231,12 @@ function ShippingTab() {
       </div>
 
       <div className="border-t border-slate-100 pt-4">
+        <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Surcharges</h4>
+        <p className="text-xs text-slate-500 mt-1 mb-3">Each is added once per delivery, on top of the fee above, when it applies. They're shared with the driver like the rest of the fee.</p>
+        <FieldGrid fields={SURCHARGE_FIELDS} form={form} setForm={setForm} />
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
         <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Driver pay</h4>
         <FieldGrid fields={SPLIT_FIELDS} form={form} setForm={setForm} />
       </div>
@@ -232,6 +250,126 @@ function ShippingTab() {
       )}
       <button type="submit" disabled={saving} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg disabled:opacity-40">
         {saving ? 'Saving…' : 'Save shipping'}
+      </button>
+    </form>
+  );
+}
+
+// ── Parishes ────────────────────────────────────────────────────────────────
+
+// IsleDash's parish zones (backend: lib/isleDashZones.ts): which parishes
+// are rural or not served, and fixed fees between two parishes, which
+// replace the distance fee (and the distance limit) for that trip.
+function ZonesCard() {
+  const { notify } = useToast();
+  const [zones, setZones] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const toForm = (z) => ({ parishes: z.parishes, rates: z.rates.map((r) => ({ ...r, feeJmd: String(Number(r.feeJmd)) })) });
+  useEffect(() => {
+    apiRequest('/admin/settings/isledash/zones')
+      .then((z) => setZones(toForm(z)))
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const setParish = (parish, field, value) =>
+    setZones((z) => ({ ...z, parishes: z.parishes.map((p) => (p.parish === parish ? { ...p, [field]: value } : p)) }));
+  const setRate = (i, field, value) => setZones((z) => ({ ...z, rates: z.rates.map((r, j) => (j === i ? { ...r, [field]: value } : r)) }));
+  const addRate = () => setZones((z) => ({ ...z, rates: [...z.rates, { parishA: 'Kingston', parishB: 'St. James', feeJmd: '' }] }));
+  const removeRate = (i) => setZones((z) => ({ ...z, rates: z.rates.filter((_, j) => j !== i) }));
+
+  async function save(e) {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const saved = await apiRequest('/admin/settings/isledash/zones', {
+        method: 'PUT',
+        body: { parishes: zones.parishes, rates: zones.rates.map((r) => ({ parishA: r.parishA, parishB: r.parishB, feeJmd: Number(r.feeJmd) })) },
+      });
+      setZones(toForm(saved));
+      notify('Parish settings saved. They apply to checkouts from now on.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!zones) return error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null;
+  const parishNames = zones.parishes.map((p) => p.parish);
+  return (
+    <form onSubmit={save} className="bg-white border border-slate-200 shadow-sm rounded-xl p-5 space-y-4 text-sm">
+      <div>
+        <h3 className="font-bold text-navy flex items-center gap-2">
+          <MapPinned className="w-4 h-4" /> Parishes
+        </h3>
+        <p className="text-xs text-slate-500 mt-1">
+          The buyer's parish comes from their delivery address. Rural parishes add the rural surcharge; IsleDash isn't offered in parishes it doesn't serve.
+        </p>
+      </div>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-1 font-semibold">Parish</th>
+            <th className="py-1 font-semibold">Rural</th>
+            <th className="py-1 font-semibold">IsleDash delivers here</th>
+          </tr>
+        </thead>
+        <tbody>
+          {zones.parishes.map((p) => (
+            <tr key={p.parish} className="border-t border-slate-100">
+              <td className="py-1.5 text-slate-800">{p.parish}</td>
+              <td className="py-1.5">
+                <input type="checkbox" aria-label={`${p.parish} is rural`} checked={p.isRural} onChange={(e) => setParish(p.parish, 'isRural', e.target.checked)} />
+              </td>
+              <td className="py-1.5">
+                <input type="checkbox" aria-label={`IsleDash delivers to ${p.parish}`} checked={p.isleDashAvailable} onChange={(e) => setParish(p.parish, 'isleDashAvailable', e.target.checked)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="border-t border-slate-100 pt-4 space-y-2">
+        <h4 className="font-bold text-navy text-xs uppercase tracking-wide">Fixed parish-to-parish fees</h4>
+        <p className="text-xs text-slate-500">
+          Replaces the distance fee between two parishes (either direction), with no distance limit. Weight and surcharges still apply. Use the same parish twice for a flat fee within it.
+        </p>
+        {zones.rates.length === 0 && <p className="text-xs text-slate-400">None. Every delivery is priced by distance.</p>}
+        {zones.rates.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2 text-xs">
+            <select className={`${inputClass} py-1`} value={r.parishA} onChange={(e) => setRate(i, 'parishA', e.target.value)}>
+              {parishNames.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+            ↔
+            <select className={`${inputClass} py-1`} value={r.parishB} onChange={(e) => setRate(i, 'parishB', e.target.value)}>
+              {parishNames.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+            J$
+            <input type="number" min="0" step="1" required className={`${inputClass} w-24 py-1`} value={r.feeJmd} onChange={(e) => setRate(i, 'feeJmd', e.target.value)} />
+            <button type="button" onClick={() => removeRate(i)} aria-label="Remove this fee" className="text-slate-400 hover:text-red-700">
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={addRate} className="text-xs font-bold text-primary hover:underline flex items-center gap-1">
+          <Plus className="w-3.5 h-3.5" /> Add a parish fee
+        </button>
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={saving} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg disabled:opacity-40">
+        {saving ? 'Saving…' : 'Save parishes'}
       </button>
     </form>
   );
@@ -325,7 +463,12 @@ export default function SettingsPanel() {
           </button>
         ))}
       </div>
-      {tab === 'shipping' && <ShippingTab />}
+      {tab === 'shipping' && (
+        <div className="space-y-6">
+          <ShippingTab />
+          <ZonesCard />
+        </div>
+      )}
       {tab === 'payouts' && <PayoutsTab />}
     </div>
   );

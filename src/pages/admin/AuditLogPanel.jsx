@@ -52,6 +52,7 @@ function detailOf(event) {
       .filter(Boolean)
       .join(' · ');
   }
+  if (event.action === 'settings.isledash_zones_changed') return `${describeZones(metadata.before)} → ${describeZones(metadata.after)}`;
   if (event.action === 'settings.isledash_rate_changed') {
     // Only what changed: "Per mile J$0 → J$60; Max fee none → J$2,500".
     const changes = Object.entries(ISLEDASH_FIELD_LABELS)
@@ -91,7 +92,24 @@ const ISLEDASH_FIELD_LABELS = {
   volumetricEnabled: ['Volumetric pricing', onOff],
   volumetricDivisor: ['Volumetric divisor', sameValue],
   driverSharePercent: ["Driver's share", pct],
+  fragileSurchargeJmd: ['Fragile surcharge', jmd],
+  refrigerationSurchargeJmd: ['Refrigerated surcharge', jmd],
+  oversizedSurchargeJmd: ['Oversized surcharge', jmd],
+  oversizedSideIn: ['Oversized over', (v) => (v === null || v === undefined ? 'none' : `${Number(v)} in`)],
+  heavySurchargeJmd: ['Heavy surcharge', jmd],
+  heavyPackageLb: ['Heavy over', pounds],
+  ruralSurchargeJmd: ['Rural surcharge', jmd],
+  fuelSurchargePercent: ['Fuel surcharge', pct],
 };
+
+// "Rural: Portland, St. Thomas; Not served: none; 2 parish fees"
+function describeZones(z) {
+  if (!z) return 'none';
+  const list = (ps) => (ps.length ? ps.join(', ') : 'none');
+  return `Rural: ${list(z.parishes.filter((p) => p.isRural).map((p) => p.parish))}; not served: ${list(
+    z.parishes.filter((p) => !p.isleDashAvailable).map((p) => p.parish),
+  )}; fees: ${z.rates.length ? z.rates.map((r) => `${r.parishA}↔${r.parishB} J$${Number(r.feeJmd).toLocaleString()}`).join(', ') : 'none'}`;
+}
 
 // The append-only record of privileged actions — who did what, to which
 // record, when and from where.
