@@ -38,6 +38,8 @@ const ACTIONS = {
   'package.exception': 'Package held',
   'package.exception_resolved': 'Held package sorted',
   'package.cancelled': 'Package taken out of a shipment',
+  'delivery.code_locked': 'Delivery code locked',
+  'delivery.code_reset': 'Delivery code reset',
 };
 
 function detailOf(event) {
@@ -67,6 +69,8 @@ function detailOf(event) {
   }
   if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
   if (event.action === 'shipment.exceeds_quote' || event.action === 'shipment.package_override_approved') return metadata.reason ?? '';
+  if (event.action === 'delivery.code_reset') return metadata.reason ?? '';
+  if (event.action === 'delivery.code_locked') return `${metadata.attempts} wrong tries`;
   if (event.action.startsWith('package.')) return [metadata.trackingNumber, metadata.reason, metadata.note].filter(Boolean).join(': ');
   if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
   if (event.action === 'settings.vehicle_limits_changed') {

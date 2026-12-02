@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../api/client.js';
 import { PACKAGE_STATUS } from '../../components/dashboard/OrderPackagesPanel.jsx';
+import ProofOfDeliveryModal from '../../components/ProofOfDeliveryModal.jsx';
 
 const CANCELLABLE = ['PREPARING', 'LABEL_GENERATED', 'READY_FOR_PICKUP', 'PICKUP_SCAN_VERIFIED', 'EXCEPTION'];
 
@@ -14,6 +15,7 @@ export default function OrderPackagesModal({ order, onClose }) {
   const [action, setAction] = useState(null); // { kind: 'approve' } | { kind: 'cancel', pkg }
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showProof, setShowProof] = useState(false);
 
   const load = useCallback(() => {
     apiRequest(`/dispatch/orders/${order.id}/packages`)
@@ -27,8 +29,14 @@ export default function OrderPackagesModal({ order, onClose }) {
     setBusy(true);
     setError(null);
     try {
-      const path = action.kind === 'approve' ? `/admin/orders/${order.id}/packages/approve` : `/admin/packages/${action.pkg.id}/cancel`;
-      setView(await apiRequest(path, { method: 'POST', body: { reason } }));
+      if (action.kind === 'reset') {
+        const { texted } = await apiRequest(`/admin/orders/${order.id}/delivery-code/reset`, { method: 'POST', body: { reason } });
+        setError(texted ? 'New code sent to the customer by text.' : 'New code is on the customer’s order page (texts aren’t set up).');
+        load();
+      } else {
+        const path = action.kind === 'approve' ? `/admin/orders/${order.id}/packages/approve` : `/admin/packages/${action.pkg.id}/cancel`;
+        setView(await apiRequest(path, { method: 'POST', body: { reason } }));
+      }
       setAction(null);
       setReason('');
     } catch (err) {
@@ -62,6 +70,23 @@ export default function OrderPackagesModal({ order, onClose }) {
           </div>
         )}
 
+        {view?.deliveryCode && view.status === 'PICKED_UP' && (
+          <div className="text-xs bg-surface rounded-lg p-3 space-y-1">
+            <p>
+              Delivery code: {view.deliveryCode.verified ? 'confirmed at the door' : view.deliveryCode.locked ? <strong className="text-red-700">locked</strong> : `${view.deliveryCode.attempts} wrong ${view.deliveryCode.attempts === 1 ? 'try' : 'tries'}`}
+            </p>
+            <button type="button" onClick={() => setAction({ kind: 'reset' })} className="font-bold text-primary hover:underline">
+              Send the customer a new code…
+            </button>
+          </div>
+        )}
+        {view?.hasProof && (
+          <button type="button" onClick={() => setShowProof(true)} className="text-xs font-bold text-primary hover:underline">
+            Proof of delivery receipt
+          </button>
+        )}
+        {showProof && <ProofOfDeliveryModal orderId={order.id} onClose={() => setShowProof(false)} />}
+
         <ul className="space-y-1.5">
           {view?.packages.map((p) => (
             <li key={p.id} className="border border-slate-200 rounded-lg px-3 py-2 text-xs">
@@ -84,7 +109,9 @@ export default function OrderPackagesModal({ order, onClose }) {
         {action && (
           <form onSubmit={submit} className="border border-slate-300 rounded-lg p-3 space-y-2">
             <label className="block text-xs text-slate-600">
-              {action.kind === 'approve'
+              {action.kind === 'reset'
+                ? 'Why a new code? (e.g. locked after wrong tries; customer identity checked by phone.) The old code stops working.'
+                : action.kind === 'approve'
                 ? 'Why can it go as packed, and who covers any difference? (The customer isn’t charged more.)'
                 : `Why take ${action.pkg.trackingNumber} out? Its label stops scanning and the rest can be collected.`}
               <textarea required minLength={5} maxLength={500} rows={2} className="w-full border border-slate-300 rounded-lg px-2 py-1.5 mt-1" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -94,7 +121,7 @@ export default function OrderPackagesModal({ order, onClose }) {
                 Cancel
               </button>
               <button type="submit" disabled={busy} className="btn-primary text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50">
-                {action.kind === 'approve' ? 'Approve' : 'Take it out'}
+                {action.kind === 'reset' ? 'Send new code' : action.kind === 'approve' ? 'Approve' : 'Take it out'}
               </button>
             </div>
           </form>

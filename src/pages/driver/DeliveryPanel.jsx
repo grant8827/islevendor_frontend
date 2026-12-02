@@ -11,6 +11,7 @@ import JobOfferModal from './JobOfferModal.jsx';
 import MarkDeliveredModal from './MarkDeliveredModal.jsx';
 import PostTrackingNoteModal from './PostTrackingNoteModal.jsx';
 import DriverPackageList from './DriverPackageList.jsx';
+import HandoverModal from './HandoverModal.jsx';
 
 // How often a device's location is re-sent while online — matches the
 // interval assumed server-side (see dispatch.gateway.ts's driver:heartbeat
@@ -37,6 +38,8 @@ export default function DeliveryPanel() {
   const [deliveringOrderId, setDeliveringOrderId] = useState(null);
   const [notingOrderId, setNotingOrderId] = useState(null);
   const [failingOrderId, setFailingOrderId] = useState(null);
+  // Orders with packages are handed over with the customer's code and a signature.
+  const [handingOver, setHandingOver] = useState(null);
   const heartbeatRef = useRef(null);
   const { notify } = useToast();
 
@@ -286,16 +289,22 @@ export default function DeliveryPanel() {
                     {o.packages?.length > 1 ? 'Scan every package label with your phone camera to pick them up' : 'Scan the package label with your phone camera to pick it up'}
                   </p>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDeliveringOrderId(o.id)}
-                    // Every package scanned at the door first (DriverPackageList).
-                    disabled={o.packages?.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED')}
-                    title={o.packages?.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED') ? 'Scan every package at the door first' : undefined}
-                    className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition disabled:opacity-40"
-                  >
-                    Mark Delivered
-                  </button>
+                  o.packages?.length ? (
+                    <button
+                      type="button"
+                      onClick={() => setHandingOver(o)}
+                      // Every package scanned at the door first (DriverPackageList).
+                      disabled={o.packages.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED')}
+                      title={o.packages.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED') ? 'Scan every package at the door first' : undefined}
+                      className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition disabled:opacity-40"
+                    >
+                      Hand over — code & signature
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => setDeliveringOrderId(o.id)} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition">
+                      Mark Delivered
+                    </button>
+                  )
                 )}
               </div>
             ) : (
@@ -326,6 +335,16 @@ export default function DeliveryPanel() {
           onClose={() => setDeliveringOrderId(null)}
           onDelivered={() => {
             setDeliveringOrderId(null);
+            load();
+          }}
+        />
+      )}
+      {handingOver && (
+        <HandoverModal
+          order={handingOver}
+          onClose={() => setHandingOver(null)}
+          onDone={() => {
+            setHandingOver(null);
             load();
           }}
         />

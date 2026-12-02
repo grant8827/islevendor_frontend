@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { User, Package, ImageOff, LogOut, MapPin, Zap } from 'lucide-react';
+import { User, Package, ImageOff, LogOut, MapPin, Zap, KeyRound, FileCheck2 } from 'lucide-react';
+import ProofOfDeliveryModal from '../components/ProofOfDeliveryModal.jsx';
+import { getSocket } from '../lib/socket.js';
 import OrderLiveTracking from '../components/OrderLiveTracking.jsx';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -261,8 +263,41 @@ const PACKAGE_STEPS = {
   EXCEPTION: 'Delayed at the seller',
 };
 
+/** The code the customer gives the driver at the door (backend-node lib/deliveryCode.ts). */
+function DeliveryCodeBox({ order }) {
+  const { notify } = useToast();
+  const { code, locked } = order.deliveryCode;
+  async function resend() {
+    try {
+      const { texted } = await apiRequest(`/dispatch/orders/${order.id}/delivery-code/resend`, { method: 'POST' });
+      notify(texted ? 'Sent to your phone.' : 'Your code is shown here — texts aren’t set up yet.');
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+  return (
+    <div className="mb-3 border border-primary/40 bg-primary/5 rounded-lg p-3 text-xs">
+      <p className="font-bold text-navy flex items-center gap-1.5">
+        <KeyRound className="w-4 h-4" /> Your delivery code
+      </p>
+      {locked ? (
+        <p className="text-red-700 mt-1">Locked after too many wrong tries. Contact IsleVendor for a new code.</p>
+      ) : (
+        <>
+          <p className="font-mono text-2xl font-black tracking-[0.3em] text-slate-900 my-1">{code}</p>
+          <p className="text-slate-600">Give it to the IsleDash driver only when your packages arrive, then sign on their phone. Someone receiving for you needs it too.</p>
+          <button type="button" onClick={resend} className="mt-1 font-bold text-primary hover:underline">
+            Send it to my phone again
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function OrderRow({ order, onRated }) {
   const [tracking, setTracking] = useState(false);
+  const [showProof, setShowProof] = useState(false);
   return (
     <div className="p-5">
       <div className="flex items-start justify-between gap-4 mb-3">
@@ -300,6 +335,13 @@ function OrderRow({ order, onRated }) {
           <OrderLiveTracking orderId={order.id} />
         </div>
       )}
+      {order.deliveryCode && <DeliveryCodeBox order={order} />}
+      {order.receiptNumber && (
+        <button type="button" onClick={() => setShowProof(true)} className="mb-3 flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+          <FileCheck2 className="w-4 h-4" /> Proof of delivery
+        </button>
+      )}
+      {showProof && <ProofOfDeliveryModal orderId={order.id} onClose={() => setShowProof(false)} />}
       {order.shipmentNumber && order.packages?.length > 0 && (
         <div className="mb-3 text-xs text-slate-600">
           <p>
@@ -333,6 +375,15 @@ function OrdersPanel() {
   }
 
   useEffect(load, []);
+
+  // Live: a delivery code when the driver collects, and the delivery itself.
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return undefined;
+    const events = ['DELIVERY_CODE_ISSUED', 'ORDER_DELIVERED', 'PACKAGES_UPDATED'];
+    events.forEach((e) => socket.on(e, load));
+    return () => events.forEach((e) => socket.off(e, load));
+  }, []);
 
   if (orders === null) return <p className="text-sm text-slate-500">Loading…</p>;
 

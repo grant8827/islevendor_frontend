@@ -125,7 +125,7 @@ export default function PackageScanPage() {
           {state.confirmError && <p className="text-xs text-red-600 mb-2">{state.confirmError}</p>}
         </>
       )}
-      {!pickup && allIn && <p className="text-xs font-bold text-emerald-700 mb-2">Every package scanned. Finish the delivery with the photo in IsleDash.</p>}
+      {!pickup && allIn && <p className="text-xs font-bold text-emerald-700 mb-2">Every package scanned. Go to Delivery and tap Hand over for the customer’s code and signature.</p>}
       <Recipient order={result.order} />
       <Back />
     </Shell>

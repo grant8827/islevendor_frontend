@@ -4,6 +4,7 @@ import { apiRequest } from '../../api/client.js';
 import StarRating from '../marketplace/StarRating.jsx';
 import RefundOrderModal from './RefundOrderModal.jsx';
 import OrderTrackingList from './OrderTrackingList.jsx';
+import ProofOfDeliveryModal from '../ProofOfDeliveryModal.jsx';
 import { itemsList, itemsOf } from '../../lib/orderItems.js';
 
 const SUBTABS = [
@@ -45,6 +46,7 @@ const STATUS_STYLES = {
  */
 export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoint }) {
   const [subTab, setSubTab] = useState('order');
+  const [proofOf, setProofOf] = useState(null);
   const [orders, setOrders] = useState(null);
   const [search, setSearch] = useState('');
   const [refundingOrder, setRefundingOrder] = useState(null);
@@ -163,6 +165,11 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
                               </span>
                             )}
                           </a>
+                        ) : o.status === 'DELIVERED' && o.shipmentNumber ? (
+                          // Delivered with the customer's code and signature.
+                          <button type="button" onClick={() => setProofOf(o.id)} className="font-bold text-primary hover:underline">
+                            Receipt
+                          </button>
                         ) : (
                           <span className="text-slate-400">—</span>
                         )}
@@ -208,6 +215,7 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
           onRefunded={handleRefunded}
         />
       )}
+      {proofOf && <ProofOfDeliveryModal orderId={proofOf} onClose={() => setProofOf(null)} />}
     </div>
   );
 }
