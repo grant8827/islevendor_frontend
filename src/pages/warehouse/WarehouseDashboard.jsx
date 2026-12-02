@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, Wallet, Truck, Store, X } from 'lucide-react';
+import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, Wallet, Truck, Store, Undo2, X } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
@@ -21,6 +21,7 @@ import ProductsPanel from './ProductsPanel.jsx';
 import ApplicationsPage from './ApplicationsPage.jsx';
 import HouseStorePanel from './HouseStorePanel.jsx';
 import PackingQueuePanel from './PackingQueuePanel.jsx';
+import ReturnsPanel from '../../components/dashboard/ReturnsPanel.jsx';
 import ApprovedResellersSection from './ApprovedResellersSection.jsx';
 import ApprovedDriversSection from './ApprovedDriversSection.jsx';
 import ResellerCommissionCard from './ResellerCommissionCard.jsx';
@@ -182,6 +183,7 @@ export default function WarehouseDashboard() {
         { key: 'feedback', label: 'Feedback', icon: MessageSquare },
         { key: 'applications', label: 'Applications', icon: Briefcase, badge: stats.pendingApplications + stats.pendingDeliveryApplications },
         { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
+        { key: 'returns', label: 'Returns', icon: Undo2 },
         { key: 'profile', label: 'Profile', icon: UserRound, bottom: true },
         { key: 'staff', label: 'Staff', icon: UsersRound, bottom: true },
       ];
@@ -285,6 +287,7 @@ export default function WarehouseDashboard() {
             />
           )}
           {tab === 'packing' && <PackingQueuePanel warehouseId={warehouse.id} warehouse={warehouse} />}
+          {tab === 'returns' && !isStaff && <ReturnsPanel key={warehouse.id} kind="warehouse" id={warehouse.id} />}
           {tab === 'profile' && (
             <ProfilePanel
               business={{ name: warehouse.name, address: warehouse.addressLine, parish: warehouse.parish }}

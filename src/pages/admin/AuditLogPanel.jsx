@@ -40,6 +40,11 @@ const ACTIONS = {
   'package.cancelled': 'Package taken out of a shipment',
   'delivery.code_locked': 'Delivery code locked',
   'delivery.code_reset': 'Delivery code reset',
+  'delivery.failed_disputed': 'Failed delivery disputed by the seller',
+  'delivery.failed_settled': 'Failed delivery settled',
+  'return.approved': 'Return approved',
+  'return.declined': 'Return declined',
+  'return.received': 'Return received and refunded',
 };
 
 function detailOf(event) {

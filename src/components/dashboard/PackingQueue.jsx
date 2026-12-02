@@ -35,6 +35,7 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
   const [restock, setRestock] = useState({}); // order id -> put the items back in stock
   const [scheduling, setScheduling] = useState(null); // { order, mode: 'ready' | 'reschedule' }
   const [quotes, setQuotes] = useState(null); // the business's couriers, priced for courierFor's order
+  const [disputing, setDisputing] = useState(null); // { orderId, note }
   const { notify } = useToast();
 
   const load = useCallback(() => {
@@ -44,8 +45,12 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
       apiRequest(`${ordersEndpoint}?status=PACKING`),
       apiRequest(`${ordersEndpoint}?status=READY_FOR_PICKUP`),
       apiRequest(`${ordersEndpoint}?status=DELIVERY_FAILED`),
+      apiRequest(`${ordersEndpoint}?status=RETURNED`),
     ])
-      .then(([packing, ready, failed]) => setOrders([...failed, ...packing, ...ready]))
+      // Returned IsleDash deliveries wait here until the driver's pay is settled.
+      .then(([packing, ready, failed, returned]) =>
+        setOrders([...returned.filter((o) => ['PENDING_VENDOR', 'DISPUTED'].includes(o.failedSettlement)), ...failed, ...packing, ...ready]),
+      )
       .catch((err) => notify(err.message))
       .finally(() => setLoading(false));
   }, [ordersEndpoint, notify]);
@@ -72,6 +77,22 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
     try {
       await apiRequest(`/dispatch/orders/${order.id}/returned`, { method: 'POST', body: { restock: Boolean(restock[order.id]) } });
       notify(restock[order.id] ? 'Returned and put back in stock.' : 'Marked as returned.');
+      load();
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // A failed IsleDash delivery that came back: pay the driver and refund the
+  // customer the item cost, or dispute it for IsleVendor to decide.
+  async function settle(order, decision, note) {
+    setBusy(order.id);
+    try {
+      await apiRequest(`/dispatch/orders/${order.id}/settle-failed`, { method: 'POST', body: { decision, ...(note ? { note } : {}) } });
+      notify(decision === 'APPROVE' ? 'Driver paid; the customer is refunded the item cost.' : 'Sent to IsleVendor to decide.');
+      setDisputing(null);
       load();
     } catch (err) {
       notify(err.message);
@@ -162,6 +183,71 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
           const method = METHOD[order.deliveryMethod] ?? METHOD.ISLEDASH;
           const isReady = order.status === 'READY_FOR_PICKUP';
           const MethodIcon = method.icon;
+          if (order.status === 'RETURNED') {
+            return (
+              <div key={order.id} className="bg-white border border-amber-200 shadow-sm p-4 rounded-xl space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>Order #{order.id.slice(0, 8)}</span>
+                  <span className="px-2 py-0.5 rounded border bg-amber-100 text-amber-800 border-amber-300">{order.failedSettlement === 'DISPUTED' ? 'With IsleVendor' : 'Settle the delivery'}</span>
+                </div>
+                <ul className="text-sm text-slate-900 space-y-0.5">
+                  {itemsOf(order).map((item) => (
+                    <li key={item.id}>
+                      <span className="font-bold">{item.quantity} ×</span> {item.title}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-slate-600">
+                  The driver couldn’t deliver it{order.deliveryAttempts > 1 ? ` after ${order.deliveryAttempts} tries` : ''} ({reasonLabel(order.deliveryFailureReason)}) and brought it back.
+                </p>
+                {order.failedSettlement === 'DISPUTED' ? (
+                  <p className="text-xs text-slate-500">You disputed paying the driver: “{order.failedSettlementNote}”. IsleVendor will decide.</p>
+                ) : disputing?.orderId === order.id ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      settle(order, 'DISPUTE', disputing.note);
+                    }}
+                    className="space-y-2"
+                  >
+                    <textarea
+                      required
+                      minLength={5}
+                      maxLength={500}
+                      rows={2}
+                      placeholder="Why shouldn’t the driver be paid?"
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                      value={disputing.note}
+                      onChange={(e) => setDisputing((d) => ({ ...d, note: e.target.value }))}
+                    />
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setDisputing(null)} className="flex-1 bg-slate-100 text-slate-700 text-xs font-bold py-2 rounded-lg">
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={busy === order.id} className="flex-1 bg-amber-600 text-white text-xs font-bold py-2 rounded-lg disabled:opacity-50">
+                        Send to IsleVendor
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs text-slate-500">Paying the driver refunds the customer the item cost — not the delivery.</p>
+                    <button
+                      type="button"
+                      disabled={busy === order.id}
+                      onClick={() => window.confirm('Pay the driver the delivery fee and refund the customer the item cost?') && settle(order, 'APPROVE')}
+                      className="w-full btn-primary text-xs font-bold py-2.5 rounded-lg disabled:opacity-50"
+                    >
+                      Pay the driver &amp; refund the item
+                    </button>
+                    <button type="button" onClick={() => setDisputing({ orderId: order.id, note: '' })} className="w-full text-xs font-bold text-amber-700 hover:underline">
+                      The driver shouldn’t be paid — dispute
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          }
           if (order.status === 'DELIVERY_FAILED') {
             return (
               <div key={order.id} className="bg-white border border-red-200 shadow-sm p-4 rounded-xl space-y-3">

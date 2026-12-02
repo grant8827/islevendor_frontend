@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { User, Package, ImageOff, LogOut, MapPin, Zap, KeyRound, FileCheck2 } from 'lucide-react';
 import ProofOfDeliveryModal from '../components/ProofOfDeliveryModal.jsx';
+import OrderReturn from '../components/OrderReturn.jsx';
 import { getSocket } from '../lib/socket.js';
 import OrderLiveTracking from '../components/OrderLiveTracking.jsx';
 import { apiRequest } from '../api/client.js';
@@ -342,6 +343,7 @@ function OrderRow({ order, onRated }) {
         </button>
       )}
       {showProof && <ProofOfDeliveryModal orderId={order.id} onClose={() => setShowProof(false)} />}
+      <OrderReturn order={order} onChanged={onRated} />
       {order.shipmentNumber && order.packages?.length > 0 && (
         <div className="mb-3 text-xs text-slate-600">
           <p>
@@ -380,7 +382,7 @@ function OrdersPanel() {
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return undefined;
-    const events = ['DELIVERY_CODE_ISSUED', 'ORDER_DELIVERED', 'PACKAGES_UPDATED'];
+    const events = ['DELIVERY_CODE_ISSUED', 'ORDER_DELIVERED', 'PACKAGES_UPDATED', 'RETURN_UPDATED'];
     events.forEach((e) => socket.on(e, load));
     return () => events.forEach((e) => socket.off(e, load));
   }, []);

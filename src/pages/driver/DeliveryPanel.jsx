@@ -135,6 +135,17 @@ export default function DeliveryPanel() {
 
   // "On my way" / "Out for delivery": a timeline entry the seller and
   // customer see live; the status itself doesn't change.
+  // After a failed attempt, the driver can go back and try again.
+  async function retry(orderId) {
+    try {
+      await apiRequest(`/dispatch/orders/${orderId}/retry`, { method: 'POST' });
+      notify('Back on the way — scan each package at the door again.');
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
   async function progress(orderId, stage, message) {
     try {
       await apiRequest(`/dispatch/orders/${orderId}/progress`, { method: 'POST', body: { stage } });
@@ -249,9 +260,14 @@ export default function DeliveryPanel() {
               {subTab === 'delivery' && <DriverPackageList order={o} onChanged={load} />}
             </div>
             {subTab === 'delivery' && o.status === 'DELIVERY_FAILED' ? (
-              <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-2.5 rounded-lg max-w-[16rem] shrink-0">
-                Take it back to {o.pickupFrom ?? 'the seller'}. They confirm they have it.
-              </p>
+              <div className="flex flex-col gap-2 shrink-0 max-w-[16rem]">
+                <button type="button" onClick={() => retry(o.id)} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg">
+                  Try the delivery again
+                </button>
+                <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-2.5 rounded-lg">
+                  Or take it back to {o.pickupFrom ?? 'the seller'}. They confirm they have it, then settle your pay.
+                </p>
+              </div>
             ) : subTab === 'delivery' ? (
               <div className="flex flex-wrap gap-2 shrink-0">
                 <button

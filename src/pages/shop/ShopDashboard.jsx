@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Building2, Package, ClipboardList, Truck, UserRound, ListOrdered, MessageSquare, Wallet, X } from 'lucide-react';
+import { LayoutDashboard, Building2, Package, ClipboardList, Truck, UserRound, ListOrdered, MessageSquare, Wallet, Undo2, X } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
 import DashboardSidebar from '../../components/dashboard/DashboardSidebar.jsx';
@@ -19,6 +19,7 @@ import ShopSetupForm from './ShopSetupForm.jsx';
 import OverviewPanel from './OverviewPanel.jsx';
 import ProductsPanel from './ProductsPanel.jsx';
 import PackingQueuePanel from './PackingQueuePanel.jsx';
+import ReturnsPanel from '../../components/dashboard/ReturnsPanel.jsx';
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 import DashboardLoadError from '../../components/dashboard/DashboardLoadError.jsx';
 
@@ -130,6 +131,7 @@ export default function ShopDashboard() {
     { key: 'feedback', label: 'Feedback', icon: MessageSquare },
     { key: 'delivery-applications', label: 'Delivery Applications', icon: Truck, badge: stats.pendingDeliveryApplications },
     { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
+    { key: 'returns', label: 'Returns', icon: Undo2 },
     { key: 'profile', label: 'Profile', icon: UserRound, bottom: true },
   ];
 
@@ -196,6 +198,7 @@ export default function ShopDashboard() {
             />
           )}
           {activeTab === 'packing' && <PackingQueuePanel shopId={shop.id} shop={shop} />}
+          {activeTab === 'returns' && <ReturnsPanel key={shop.id} kind="shop" id={shop.id} />}
           {activeTab === 'profile' && (
             <ProfilePanel
               business={{ name: shop.shopName, address: shop.addressLine, parish: shop.parish, slug: shop.slug }}
