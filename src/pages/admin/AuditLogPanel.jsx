@@ -45,6 +45,9 @@ const ACTIONS = {
   'return.approved': 'Return approved',
   'return.declined': 'Return declined',
   'return.received': 'Return received and refunded',
+  'dispatch.driver_unassigned': 'Job taken off a driver',
+  'driver.suspended': 'Driver suspended',
+  'driver.reactivated': 'Driver reactivated',
 };
 
 function detailOf(event) {
@@ -75,6 +78,7 @@ function detailOf(event) {
   if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
   if (event.action === 'shipment.exceeds_quote' || event.action === 'shipment.package_override_approved') return metadata.reason ?? '';
   if (event.action === 'delivery.code_reset') return metadata.reason ?? '';
+  if (['dispatch.driver_unassigned', 'driver.suspended', 'driver.reactivated'].includes(event.action)) return metadata.reason ?? '';
   if (event.action === 'delivery.code_locked') return `${metadata.attempts} wrong tries`;
   if (event.action.startsWith('package.')) return [metadata.trackingNumber, metadata.reason, metadata.note].filter(Boolean).join(': ');
   if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;

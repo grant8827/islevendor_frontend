@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../api/client.js';
 import { PACKAGE_STATUS } from '../../components/dashboard/OrderPackagesPanel.jsx';
 import ProofOfDeliveryModal from '../../components/ProofOfDeliveryModal.jsx';
+import { printPackageLabels } from '../../lib/printPackageLabels.js';
 
 const CANCELLABLE = ['PREPARING', 'LABEL_GENERATED', 'READY_FOR_PICKUP', 'PICKUP_SCAN_VERIFIED', 'EXCEPTION'];
 
@@ -29,7 +30,12 @@ export default function OrderPackagesModal({ order, onClose }) {
     setBusy(true);
     setError(null);
     try {
-      if (action.kind === 'reset') {
+      if (action.kind === 'label') {
+        // A new label (the old one stops scanning), printed straight away.
+        const shipment = await apiRequest(`/dispatch/packages/${action.pkg.id}/replace-label`, { method: 'POST', body: { reason } });
+        await printPackageLabels(shipment);
+        load();
+      } else if (action.kind === 'reset') {
         const { texted } = await apiRequest(`/admin/orders/${order.id}/delivery-code/reset`, { method: 'POST', body: { reason } });
         setError(texted ? 'New code sent to the customer by text.' : 'New code is on the customer’s order page (texts aren’t set up).');
         load();
@@ -97,6 +103,11 @@ export default function OrderPackagesModal({ order, onClose }) {
               </div>
               {p.exceptionReason && <p className="text-red-700">Held: {p.exceptionReason.replaceAll('_', ' ').toLowerCase()}{p.exceptionNote ? ` — ${p.exceptionNote}` : ''}</p>}
               {p.cancelledReason && <p className="text-slate-500">Cancelled: {p.cancelledReason}</p>}
+              {['LABEL_GENERATED', 'READY_FOR_PICKUP', 'EXCEPTION'].includes(p.status) && (
+                <button type="button" onClick={() => setAction({ kind: 'label', pkg: p })} className="font-bold text-primary hover:underline mt-0.5 mr-3">
+                  Replace label…
+                </button>
+              )}
               {CANCELLABLE.includes(p.status) && live.length > 1 && (
                 <button type="button" onClick={() => setAction({ kind: 'cancel', pkg: p })} className="font-bold text-red-700 hover:underline mt-0.5">
                   Take out of the shipment…
@@ -109,7 +120,9 @@ export default function OrderPackagesModal({ order, onClose }) {
         {action && (
           <form onSubmit={submit} className="border border-slate-300 rounded-lg p-3 space-y-2">
             <label className="block text-xs text-slate-600">
-              {action.kind === 'reset'
+              {action.kind === 'label'
+                ? `Why replace the label on ${action.pkg.trackingNumber}? The old one stops scanning; print and give the new one to the seller or driver.`
+                : action.kind === 'reset'
                 ? 'Why a new code? (e.g. locked after wrong tries; customer identity checked by phone.) The old code stops working.'
                 : action.kind === 'approve'
                 ? 'Why can it go as packed, and who covers any difference? (The customer isn’t charged more.)'
@@ -121,7 +134,7 @@ export default function OrderPackagesModal({ order, onClose }) {
                 Cancel
               </button>
               <button type="submit" disabled={busy} className="btn-primary text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50">
-                {action.kind === 'reset' ? 'Send new code' : action.kind === 'approve' ? 'Approve' : 'Take it out'}
+                {action.kind === 'label' ? 'Replace and print' : action.kind === 'reset' ? 'Send new code' : action.kind === 'approve' ? 'Approve' : 'Take it out'}
               </button>
             </div>
           </form>
