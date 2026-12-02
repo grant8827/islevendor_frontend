@@ -28,7 +28,7 @@ export default function ReturnsPanel({ kind, id }) {
   const [busy, setBusy] = useState(null);
 
   const load = useCallback(() => {
-    apiRequest(`/returns/${kind}/${id}${filter ? `?status=${filter}` : ''}`)
+    apiRequest(`/returns/by/${kind}/${id}${filter ? `?status=${filter}` : ''}`)
       .then((r) => setRows(r.returns))
       .catch((err) => notify(err.message));
   }, [kind, id, filter, notify]);

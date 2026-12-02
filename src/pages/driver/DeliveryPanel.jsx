@@ -12,6 +12,7 @@ import MarkDeliveredModal from './MarkDeliveredModal.jsx';
 import PostTrackingNoteModal from './PostTrackingNoteModal.jsx';
 import DriverPackageList from './DriverPackageList.jsx';
 import HandoverModal from './HandoverModal.jsx';
+import ReturnTripActions from './ReturnTripActions.jsx';
 
 // How often a device's location is re-sent while online — matches the
 // interval assumed server-side (see dispatch.gateway.ts's driver:heartbeat
@@ -221,7 +222,7 @@ export default function DeliveryPanel() {
                     o.status === 'READY_FOR_PICKUP' ? 'bg-amber-100 text-amber-700' : o.status === 'DELIVERY_FAILED' ? 'bg-red-100 text-red-700' : 'bg-sky-100 text-sky-700'
                   }`}
                 >
-                  {o.status === 'READY_FOR_PICKUP' ? 'TO COLLECT' : o.status === 'DELIVERY_FAILED' ? 'RETURN TO SELLER' : 'ON THE WAY'}
+                  {o.isReturnTrip ? (o.status === 'READY_FOR_PICKUP' ? 'RETURN TO COLLECT' : 'RETURN ON THE WAY') : o.status === 'READY_FOR_PICKUP' ? 'TO COLLECT' : o.status === 'DELIVERY_FAILED' ? 'RETURN TO SELLER' : 'ON THE WAY'}
                 </span>
               )}
               {o.isExpress && (
@@ -259,7 +260,9 @@ export default function DeliveryPanel() {
               </p>
               {subTab === 'delivery' && <DriverPackageList order={o} onChanged={load} />}
             </div>
-            {subTab === 'delivery' && o.status === 'DELIVERY_FAILED' ? (
+            {subTab === 'delivery' && o.isReturnTrip ? (
+              <ReturnTripActions order={o} onChanged={load} />
+            ) : subTab === 'delivery' && o.status === 'DELIVERY_FAILED' ? (
               <div className="flex flex-col gap-2 shrink-0 max-w-[16rem]">
                 <button type="button" onClick={() => retry(o.id)} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg">
                   Try the delivery again

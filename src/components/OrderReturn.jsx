@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { MapPin, Undo2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { KeyRound, MapPin, Truck, Undo2 } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { RETURN_REASONS } from './dashboard/ReturnsPanel.jsx';
@@ -23,6 +24,7 @@ export default function OrderReturn({ order, onChanged }) {
   const [form, setForm] = useState({ reason: 'DAMAGED', note: '' });
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [quote, setQuote] = useState(null); // an IsleDash return pickup's price
   const request = order.returnRequest;
   const open = order.returnableUntil && new Date(order.returnableUntil) > new Date();
   const canAsk = open && (!request || request.status === 'CANCELLED');
@@ -50,6 +52,27 @@ export default function OrderReturn({ order, onChanged }) {
     }
   }
 
+  // An IsleDash driver collects it instead (backend lib/returnTrips.ts):
+  // see the price, then pay by card like any order.
+  async function priceIsleDash() {
+    try {
+      setQuote(await apiRequest(`/returns/${request.id}/isledash-quote`));
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+  async function bookIsleDash() {
+    setBusy(true);
+    try {
+      const { payment } = await apiRequest(`/returns/${request.id}/isledash-pickup`, { method: 'POST' });
+      if (payment.checkoutUrl) window.location.href = payment.checkoutUrl;
+      else window.location.href = `/payment/${payment.id}`;
+    } catch (err) {
+      notify(err.message);
+      setBusy(false);
+    }
+  }
+
   async function cancel() {
     if (!window.confirm('Cancel this return?')) return;
     try {
@@ -71,7 +94,25 @@ export default function OrderReturn({ order, onChanged }) {
           <p className="text-slate-500">Reason: {RETURN_REASONS[request.reason]}</p>
           {request.status === 'DECLINED' && request.declineReason && <p className="text-slate-600">“{request.declineReason}”</p>}
           {request.status === 'RECEIVED' && request.refundJmd && <p className="text-emerald-700">Refunded J${Number(request.refundJmd).toLocaleString()} (the item cost — delivery isn’t refunded).</p>}
-          {request.status === 'APPROVED' && details?.dropOff && (
+          {request.status === 'APPROVED' && details?.pickup && (
+            <ReturnPickupStatus pickup={details.pickup} />
+          )}
+          {request.status === 'APPROVED' && details && (!details.pickup || ['DELIVERY_FAILED', 'REFUNDED', 'CANCELLED'].includes(details.pickup.status)) && (
+            <div className="pt-1">
+              {!quote ? (
+                <button type="button" onClick={priceIsleDash} className="font-bold text-primary hover:underline flex items-center gap-1">
+                  <Truck className="w-3.5 h-3.5" /> Or have an IsleDash driver collect it…
+                </button>
+              ) : quote.available ? (
+                <button type="button" disabled={busy} onClick={bookIsleDash} className="btn-primary font-bold px-3 py-1.5 rounded-lg disabled:opacity-50">
+                  Book an IsleDash pickup — J${Number(quote.feeJmd).toLocaleString()}
+                </button>
+              ) : (
+                <span className="text-slate-500">{quote.reason}</span>
+              )}
+            </div>
+          )}
+          {request.status === 'APPROVED' && details?.dropOff && !(details.pickup && ['AWAITING_PAYMENT', 'READY_FOR_PICKUP', 'PICKED_UP'].includes(details.pickup.status)) && (
             <p className="text-slate-700 flex items-start gap-1">
               <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               <span>
@@ -117,4 +158,42 @@ export default function OrderReturn({ order, onChanged }) {
       )}
     </div>
   );
+}
+
+/** Where a paid IsleDash return pickup is, and the code to give the driver. */
+function ReturnPickupStatus({ pickup }) {
+  switch (pickup.status) {
+    case 'AWAITING_PAYMENT':
+      return (
+        <p className="text-slate-700">
+          IsleDash pickup booked — J${Number(pickup.feeJmd).toLocaleString()} to pay.{' '}
+          {pickup.checkoutPaymentId && (
+            <Link to={`/payment/${pickup.checkoutPaymentId}`} className="font-bold text-primary hover:underline">
+              Pay now
+            </Link>
+          )}
+        </p>
+      );
+    case 'READY_FOR_PICKUP':
+      return (
+        <div className="text-slate-700">
+          <p className="flex items-center gap-1">
+            <Truck className="w-3.5 h-3.5" /> An IsleDash driver will collect it.
+          </p>
+          {pickup.code ? (
+            <p className="flex items-center gap-1 mt-1">
+              <KeyRound className="w-3.5 h-3.5" /> Your return code: <span className="font-mono text-base font-black tracking-widest">{pickup.code}</span> — give it to the driver.
+            </p>
+          ) : (
+            pickup.locked && <p className="text-red-700">The code is locked after wrong tries — contact IsleVendor.</p>
+          )}
+        </div>
+      );
+    case 'PICKED_UP':
+      return <p className="text-slate-700">Collected — on its way back to the seller. You’re refunded the item cost once they have it.</p>;
+    case 'DELIVERY_FAILED':
+      return <p className="text-amber-800">The driver couldn’t collect it. IsleVendor will sort out the pickup fee; you can book again or bring it yourself.</p>;
+    default:
+      return null;
+  }
 }
