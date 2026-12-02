@@ -37,6 +37,8 @@ export const EMPTY_SHIPPING = {
   isFragile: false,
   isPerishable: false,
   needsRefrigeration: false,
+  // Where drivers collect it (backend lib/logistics.ts); '' = the default.
+  pickupLocationId: '',
   // Vendor-funded free shipping (backend lib/freeShipping.ts). Turning it on
   // needs the policy agreed to, unless the product already has it for the
   // current version (acknowledgedVersion).
@@ -61,6 +63,7 @@ export function shippingFromProduct(p) {
     isFragile: Boolean(p.isFragile),
     isPerishable: Boolean(p.isPerishable),
     needsRefrigeration: Boolean(p.needsRefrigeration),
+    pickupLocationId: p.pickupLocationId || '',
     offersFreeShipping: Boolean(p.offersFreeShipping),
     acknowledgedVersion: p.offersFreeShipping ? p.freeShippingPolicyVersion || null : null,
   };
@@ -82,6 +85,7 @@ export function shippingToBody(s) {
     isFragile: s.isFragile,
     isPerishable: s.isPerishable,
     needsRefrigeration: s.needsRefrigeration,
+    pickupLocationId: s.pickupLocationId || null,
     offersFreeShipping: s.offersFreeShipping,
     ...(s.offersFreeShipping && s.freeShippingAcknowledged ? { freeShippingAcknowledged: true, freeShippingPolicyVersion: s.freeShippingPolicyVersion } : {}),
   };
@@ -101,6 +105,19 @@ function useFreeShippingPolicy() {
   return policy;
 }
 
+/** The business's pickup locations and packaging templates (backend modules/logistics). */
+function useLogistics(from) {
+  const [lists, setLists] = useState({ locations: [], templates: [] });
+  useEffect(() => {
+    if (!from?.id) return;
+    const base = `/logistics/${from.kind}/${from.id}`;
+    Promise.all([apiRequest(`${base}/pickup-locations`), apiRequest(`${base}/packaging-templates`)])
+      .then(([locations, templates]) => setLists({ locations: locations.filter((l) => l.isActive), templates: templates.filter((t) => t.isActive) }))
+      .catch(() => setLists({ locations: [], templates: [] }));
+  }, [from?.kind, from?.id]);
+  return lists;
+}
+
 const inputClass = 'w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-secondary';
 const selectClass = 'bg-white border border-slate-300 rounded-lg px-2 py-2 text-sm text-slate-900 focus:outline-none focus:border-secondary';
 
@@ -116,6 +133,23 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
   const policy = useFreeShippingPolicy();
   const agreedAlready = policy && value.acknowledgedVersion === policy.version;
   const actualLb = (body.weightLb ?? 0) + (body.packagingWeightLb ?? 0);
+  const { locations, templates } = useLogistics(from);
+
+  // A packaging template fills the box: its type, size and empty weight,
+  // in whatever units the form is showing.
+  function applyTemplate(e) {
+    const t = templates.find((x) => x.id === e.target.value);
+    if (!t) return;
+    const inUnit = (inches) => String(round2(Number(inches) / TO_IN[value.dimUnit]));
+    onChange({
+      ...value,
+      packageType: t.packageType,
+      packagingWeight: String(round2(Number(t.emptyWeightLb) / TO_LB[value.weightUnit])),
+      length: inUnit(t.lengthIn),
+      width: inUnit(t.widthIn),
+      height: inUnit(t.heightIn),
+    });
+  }
 
   return (
     <fieldset className="col-span-2 border border-slate-200 rounded-xl p-4 space-y-4">
@@ -125,6 +159,37 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
       <p className="text-[11px] text-slate-500 -mt-2">
         Used to price IsleDash delivery. Weigh one item packed the way you'd hand it to the driver.
       </p>
+
+      {(locations.length > 0 || templates.length > 0) && (
+        <div className="grid sm:grid-cols-2 gap-3">
+          {locations.length > 0 && (
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">Ships from</label>
+              <select value={value.pickupLocationId} onChange={set('pickupLocationId')} className={`${selectClass} w-full`}>
+                <option value="">{locations.find((l) => l.isDefault)?.name ?? 'Your business address'} (default)</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} — {l.parish}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {templates.length > 0 && (
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">Use a packaging template</label>
+              <select value="" onChange={applyTemplate} className={`${selectClass} w-full`}>
+                <option value="">Choose to fill in the box…</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({Number(t.lengthIn)}×{Number(t.widthIn)}×{Number(t.heightIn)} in)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid sm:grid-cols-3 gap-3">
         <div>

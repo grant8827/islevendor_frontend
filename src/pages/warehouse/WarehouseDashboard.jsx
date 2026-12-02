@@ -8,6 +8,7 @@ import ApprovalBanner from '../../components/dashboard/ApprovalBanner.jsx';
 import DeliveryOptionsCard from '../../components/dashboard/DeliveryOptionsCard.jsx';
 import FreeShippingCard from '../../components/dashboard/FreeShippingCard.jsx';
 import ShippingReportCard from '../../components/dashboard/ShippingReportCard.jsx';
+import LogisticsPanel from '../../components/dashboard/LogisticsPanel.jsx';
 import StoreLocationCard from '../../components/dashboard/StoreLocationCard.jsx';
 import OrdersPanel from '../../components/dashboard/OrdersPanel.jsx';
 import FeedbackPanel from '../../components/dashboard/FeedbackPanel.jsx';
@@ -251,6 +252,9 @@ export default function WarehouseDashboard() {
                   id={warehouse.id}
                   readOnly={isStaff}
                 />
+              </div>
+              <div className="mt-8 max-w-5xl">
+                <LogisticsPanel key={`logistics-${warehouse.id}`} kind="warehouse" id={warehouse.id} readOnly={isStaff} />
               </div>
               {/* Money: owner and admins only, like the backend. */}
               {!isStaff && (

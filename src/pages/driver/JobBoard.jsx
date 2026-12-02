@@ -70,6 +70,12 @@ export default function JobBoard({ onAccepted }) {
             <p>
               From <strong>{j.pickupFrom}</strong> · {j.pickupAddress}
             </p>
+            {j.pickupWindowStart && (
+              <p className="font-bold text-navy">
+                Pickup {new Date(j.pickupWindowStart).toLocaleString('en-JM', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}–
+                {new Date(j.pickupWindowEnd).toLocaleTimeString('en-JM', { hour: 'numeric', minute: '2-digit' })}
+              </p>
+            )}
             <p>
               To {j.deliveryParish ?? 'the customer'}
               {j.distanceKm && ` · about ${Number(j.distanceKm).toFixed(1)} km`}

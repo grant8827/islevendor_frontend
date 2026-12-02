@@ -7,6 +7,7 @@ import ApprovalBanner from '../../components/dashboard/ApprovalBanner.jsx';
 import DeliveryOptionsCard from '../../components/dashboard/DeliveryOptionsCard.jsx';
 import FreeShippingCard from '../../components/dashboard/FreeShippingCard.jsx';
 import ShippingReportCard from '../../components/dashboard/ShippingReportCard.jsx';
+import LogisticsPanel from '../../components/dashboard/LogisticsPanel.jsx';
 import StoreLocationCard from '../../components/dashboard/StoreLocationCard.jsx';
 import DeliveryApplicationsPanel from '../../components/dashboard/DeliveryApplicationsPanel.jsx';
 import OrdersPanel from '../../components/dashboard/OrdersPanel.jsx';
@@ -171,6 +172,9 @@ export default function ShopDashboard() {
                   onSaved={() => loadShops(shop.id)}
                 />
                 <FreeShippingCard key={`free-${shop.id}-${shop.offersIsleDash}-${shop.offersSellerDelivery}`} kind="shop" id={shop.id} />
+              </div>
+              <div className="mt-8 max-w-5xl">
+                <LogisticsPanel key={`logistics-${shop.id}`} kind="shop" id={shop.id} />
               </div>
               <div className="mt-8 max-w-5xl">
                 <ShippingReportCard key={`report-${shop.id}`} kind="shop" id={shop.id} />

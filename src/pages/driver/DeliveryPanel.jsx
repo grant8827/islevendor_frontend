@@ -230,6 +230,14 @@ export default function DeliveryPanel() {
                   {o.pickupAddress ? ` · ${o.pickupAddress}` : ''}
                 </p>
               )}
+              {o.status === 'READY_FOR_PICKUP' && (o.pickupWindowStart || o.pickupContact || o.pickupNotes) && (
+                <p className="text-xs text-slate-600">
+                  {o.pickupWindowStart &&
+                    `Pickup ${new Date(o.pickupWindowStart).toLocaleString('en-JM', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}–${new Date(o.pickupWindowEnd).toLocaleTimeString('en-JM', { hour: 'numeric', minute: '2-digit' })}. `}
+                  {o.pickupContact && `Ask for ${[o.pickupContact.name, o.pickupContact.phone].filter(Boolean).join(', ')}. `}
+                  {o.pickupNotes}
+                </p>
+              )}
               <p className="text-xs text-slate-500">{o.sellerName}</p>
               <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
                 <MapPin className="w-3 h-3 shrink-0" /> {o.deliveryAddress}

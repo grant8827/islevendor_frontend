@@ -7,6 +7,7 @@ import { printOrderLabel } from '../../lib/printLabel.js';
 import { itemsOf } from '../../lib/orderItems.js';
 import OpenInMaps from '../OpenInMaps.jsx';
 import OrderPackagesPanel from './OrderPackagesPanel.jsx';
+import PickupScheduleModal from './PickupScheduleModal.jsx';
 
 const METHOD = {
   ISLEDASH: { label: 'IsleDash', icon: Truck, ready: 'Mark Boxed & Ready for Pickup' },
@@ -32,6 +33,8 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
   const [failingOrderId, setFailingOrderId] = useState(null);
   const [courierFor, setCourierFor] = useState(null); // { orderId, courierName, trackingNumber, trackingUrl }
   const [restock, setRestock] = useState({}); // order id -> put the items back in stock
+  const [scheduling, setScheduling] = useState(null); // { order, mode: 'ready' | 'reschedule' }
+  const [quotes, setQuotes] = useState(null); // the business's couriers, priced for courierFor's order
   const { notify } = useToast();
 
   const load = useCallback(() => {
@@ -77,6 +80,47 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
     }
   }
 
+  // An IsleDash pickup taken back to packing, before the driver scans anything.
+  async function takeBack(order) {
+    if (!window.confirm('Take this order back to packing? Drivers stop seeing it until you mark it ready again.')) return;
+    setBusy(order.id);
+    try {
+      await apiRequest(`/dispatch/orders/${order.id}/cancel-pickup`, { method: 'POST' });
+      notify('Back to packing.');
+      load();
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function openCourier(order) {
+    setCourierFor({
+      orderId: order.id,
+      courierName: order.courierName ?? '',
+      courierProviderId: order.courierProviderId ?? '',
+      trackingNumber: order.trackingNumber ?? '',
+      trackingUrl: order.trackingUrl ?? '',
+      courierCostJmd: order.courierCostJmd == null ? '' : String(Number(order.courierCostJmd)),
+    });
+    setQuotes(null);
+    apiRequest(`/dispatch/orders/${order.id}/courier-quotes`)
+      .then((r) => setQuotes(r.quotes))
+      .catch(() => setQuotes([]));
+  }
+
+  // Picking a saved courier fills its name and, if empty, its estimated cost.
+  function pickCourier(id) {
+    const q = quotes?.find((x) => x.courierProviderId === id);
+    setCourierFor((c) => ({
+      ...c,
+      courierProviderId: id,
+      courierName: q ? q.companyName : c.courierName,
+      courierCostJmd: q?.feeJmd && c.courierCostJmd === '' ? String(Number(q.feeJmd)) : c.courierCostJmd,
+    }));
+  }
+
   async function saveCourier(e) {
     e.preventDefault();
     try {
@@ -87,6 +131,7 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
           trackingNumber: courierFor.trackingNumber || null,
           trackingUrl: courierFor.trackingUrl || null,
           courierCostJmd: courierFor.courierCostJmd === '' ? null : Number(courierFor.courierCostJmd),
+          courierProviderId: courierFor.courierProviderId || null,
         },
       });
       notify('Courier details saved — the customer can see them.');
@@ -198,19 +243,7 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                   ) : (
                     <span className="text-slate-400">Using a courier? Add its tracking for the customer.</span>
                   )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCourierFor({
-                        orderId: order.id,
-                        courierName: order.courierName ?? '',
-                        trackingNumber: order.trackingNumber ?? '',
-                        trackingUrl: order.trackingUrl ?? '',
-                        courierCostJmd: order.courierCostJmd == null ? '' : String(Number(order.courierCostJmd)),
-                      })
-                    }
-                    className="font-bold text-primary hover:underline"
-                  >
+                  <button type="button" onClick={() => openCourier(order)} className="font-bold text-primary hover:underline">
                     {order.courierName ? 'Edit' : 'Add courier'}
                   </button>
                   {isReady && (
@@ -222,7 +255,22 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
               )}
               {order.deliveryMethod === 'ISLEDASH' && <OrderPackagesPanel order={order} onChanged={load} />}
               {order.deliveryMethod === 'ISLEDASH' && isReady ? (
-                <p className="text-xs text-slate-500">Offered to your drivers. The driver scans every package here, then confirms the pickup.</p>
+                <div className="text-xs text-slate-600 space-y-1.5">
+                  <p>
+                    {order.pickupWindowStart
+                      ? `Pickup scheduled ${new Date(order.pickupWindowStart).toLocaleString('en-JM', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}–${new Date(order.pickupWindowEnd).toLocaleTimeString('en-JM', { hour: 'numeric', minute: '2-digit' })}. `
+                      : 'Offered to your drivers. '}
+                    The driver scans every package here, then confirms the pickup.
+                  </p>
+                  <div className="flex gap-3">
+                    <button type="button" onClick={() => setScheduling({ order, mode: 'reschedule' })} className="font-bold text-primary hover:underline">
+                      Change pickup
+                    </button>
+                    <button type="button" disabled={busy === order.id} onClick={() => takeBack(order)} className="font-bold text-slate-600 hover:underline">
+                      Take back to packing
+                    </button>
+                  </div>
+                </div>
               ) : (
               <div className="flex gap-2">
                 {order.deliveryMethod !== 'ISLEDASH' && (
@@ -238,7 +286,8 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                 <button
                   type="button"
                   disabled={busy === order.id}
-                  onClick={() => act(order, isReady ? 'complete' : 'ready')}
+                  // IsleDash: choose where and when the driver collects it first.
+                  onClick={() => (order.deliveryMethod === 'ISLEDASH' && !isReady ? setScheduling({ order, mode: 'ready' }) : act(order, isReady ? 'complete' : 'ready'))}
                   className="flex-1 flex items-center justify-center gap-2 btn-primary text-xs font-bold py-2.5 rounded-lg transition disabled:opacity-50"
                 >
                   {isReady ? <PackageCheck className="w-4 h-4" /> : <MethodIcon className="w-4 h-4" />}
@@ -262,11 +311,41 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
           }}
         />
       )}
+      {scheduling && (
+        <PickupScheduleModal
+          order={scheduling.order}
+          mode={scheduling.mode}
+          onClose={() => setScheduling(null)}
+          onDone={(result) => {
+            setScheduling(null);
+            if (scheduling.mode === 'ready') notify(result.dispatched ? 'Boxed & offered to your drivers!' : result.reason);
+            else notify('Pickup updated — your driver has been told.');
+            load();
+          }}
+        />
+      )}
       {courierFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60" onClick={() => setCourierFor(null)} />
           <form onSubmit={saveCourier} className="relative bg-white border border-slate-200 shadow-xl rounded-2xl w-full max-w-sm p-6 space-y-3 text-sm">
             <h2 className="font-bold text-navy text-lg">Courier details</h2>
+            {quotes?.length > 0 && (
+              <label className="block text-xs text-slate-500">
+                One of your couriers
+                <select className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mt-1" value={courierFor.courierProviderId} onChange={(e) => pickCourier(e.target.value)}>
+                  <option value="">Someone else</option>
+                  {quotes.map((q) => (
+                    <option key={q.courierProviderId} value={q.courierProviderId}>
+                      {q.companyName}
+                      {q.feeJmd ? ` — about J$${Number(q.feeJmd).toLocaleString()}` : q.reason ? ` — ${q.reason}` : ''}
+                    </option>
+                  ))}
+                </select>
+                {courierFor.courierProviderId && quotes.find((q) => q.courierProviderId === courierFor.courierProviderId)?.hasTrackingLink && (
+                  <span className="block mt-1 text-[11px] text-slate-400">The tracking link is filled in from the tracking number.</span>
+                )}
+              </label>
+            )}
             {[
               ['courierName', 'Courier', true, 'e.g. Knutsford Express'],
               ['trackingNumber', 'Tracking number', false, ''],

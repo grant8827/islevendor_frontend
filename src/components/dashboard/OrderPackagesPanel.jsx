@@ -52,6 +52,16 @@ export default function OrderPackagesPanel({ order, onChanged }) {
   const [size, setSize] = useState(() => localStorage.getItem('islevendor_label_size') ?? '4x6');
   const [busy, setBusy] = useState(false);
   const [reasonFor, setReasonFor] = useState(null); // { kind: 'replace' | 'resolve', pkg, text }
+  const [templates, setTemplates] = useState([]);
+
+  // The business's saved boxes (backend modules/logistics), to fill a package.
+  useEffect(() => {
+    const owner = order.shopId ? `shop/${order.shopId}` : order.warehouseId ? `warehouse/${order.warehouseId}` : null;
+    if (!owner) return;
+    apiRequest(`/logistics/${owner}/packaging-templates`)
+      .then((ts) => setTemplates(ts.filter((t) => t.isActive)))
+      .catch(() => setTemplates([]));
+  }, [order.shopId, order.warehouseId]);
 
   const load = useCallback(() => {
     apiRequest(`/dispatch/orders/${order.id}/packages`)
@@ -61,7 +71,9 @@ export default function OrderPackagesPanel({ order, onChanged }) {
       })
       .catch((err) => notify(err.message));
   }, [order.id, notify]);
-  useEffect(load, [load]);
+  // Again whenever the order moves on (marked ready, taken back).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [load, order.status]);
 
   // Live: the driver's scans, a held package, an admin's approval.
   useEffect(() => {
@@ -143,6 +155,18 @@ export default function OrderPackagesPanel({ order, onChanged }) {
   const allLabelled = live.length > 0 && live.every((p) => p.status === 'LABEL_GENERATED');
   const scanned = live.filter((p) => ['PICKUP_SCAN_VERIFIED', 'PICKED_UP', 'DELIVERY_SCAN_VERIFIED', 'DELIVERED'].includes(p.status)).length;
   const set = (i, field) => (e) => setDraft((d) => d.map((p, j) => (j === i ? { ...p, [field]: e.target.type === 'checkbox' ? e.target.checked : e.target.value } : p)));
+  // A template fills the box's type and size; the weight is what's packed.
+  const applyTemplate = (i) => (e) => {
+    const t = templates.find((x) => x.id === e.target.value);
+    if (!t) return;
+    setDraft((d) =>
+      d.map((p, j) =>
+        j === i
+          ? { ...p, packageType: t.packageType, lengthIn: String(Number(t.lengthIn)), widthIn: String(Number(t.widthIn)), heightIn: String(Number(t.heightIn)), handlingNote: p.handlingNote || t.handlingNote || '' }
+          : p,
+      ),
+    );
+  };
 
   return (
     <div className="border border-slate-200 rounded-lg p-3 space-y-3 bg-surface">
@@ -174,8 +198,18 @@ export default function OrderPackagesPanel({ order, onChanged }) {
           <p className="text-[11px] text-slate-500">One box per row. Weigh each packed box. Changing packages cancels labels already printed.</p>
           {draft.map((p, i) => (
             <div key={p.sequence ?? `new-${i}`} className="bg-white border border-slate-200 rounded-lg p-2 space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                 <span className="font-bold">Package {i + 1}</span>
+                {templates.length > 0 && (
+                  <select aria-label={`Template for package ${i + 1}`} value="" onChange={applyTemplate(i)} className="ml-auto border border-slate-300 rounded px-1 py-0.5 text-[11px]">
+                    <option value="">Use a box…</option>
+                    {templates.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {draft.length > 1 && (
                   <button type="button" onClick={() => setDraft((d) => d.filter((_, j) => j !== i))} className="text-red-600 flex items-center gap-1" aria-label={`Remove package ${i + 1}`}>
                     <Trash2 className="w-3.5 h-3.5" /> Remove
