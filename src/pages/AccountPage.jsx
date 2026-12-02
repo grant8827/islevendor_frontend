@@ -247,6 +247,19 @@ function OrderItemRow({ order, item, onRated }) {
 }
 
 const DELIVERY_LABELS = { ISLEDASH: 'IsleDash delivery', SELLER_DELIVERY: 'Delivered by the seller', PICKUP: 'Pick up' };
+// Where each package is, in the customer's words (backend-node lib/packages.ts).
+const PACKAGE_STEPS = {
+  PREPARING: 'Being packed',
+  LABEL_GENERATED: 'Packed',
+  READY_FOR_PICKUP: 'Waiting for the driver',
+  PICKUP_SCAN_VERIFIED: 'With the driver',
+  PICKED_UP: 'On the way',
+  DELIVERY_SCAN_VERIFIED: 'At your door',
+  DELIVERED: 'Delivered',
+  DELIVERY_FAILED: 'Delivery attempt failed',
+  RETURNED: 'Returned to the seller',
+  EXCEPTION: 'Delayed at the seller',
+};
 
 function OrderRow({ order, onRated }) {
   const [tracking, setTracking] = useState(false);
@@ -285,6 +298,22 @@ function OrderRow({ order, onRated }) {
       {tracking && (
         <div className="mb-3">
           <OrderLiveTracking orderId={order.id} />
+        </div>
+      )}
+      {order.shipmentNumber && order.packages?.length > 0 && (
+        <div className="mb-3 text-xs text-slate-600">
+          <p>
+            Shipment <span className="font-mono font-bold">{order.shipmentNumber}</span> · {order.packages.length} {order.packages.length === 1 ? 'package' : 'packages'}
+          </p>
+          {order.packages.length > 1 && (
+            <ul className="mt-1 space-y-0.5">
+              {order.packages.map((p) => (
+                <li key={p.trackingNumber}>
+                  <span className="font-mono">{p.trackingNumber}</span> — {PACKAGE_STEPS[p.status] ?? p.status}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <div className="space-y-3">

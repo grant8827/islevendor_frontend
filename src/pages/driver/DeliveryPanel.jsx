@@ -10,6 +10,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import JobOfferModal from './JobOfferModal.jsx';
 import MarkDeliveredModal from './MarkDeliveredModal.jsx';
 import PostTrackingNoteModal from './PostTrackingNoteModal.jsx';
+import DriverPackageList from './DriverPackageList.jsx';
 
 // How often a device's location is re-sent while online — matches the
 // interval assumed server-side (see dispatch.gateway.ts's driver:heartbeat
@@ -234,6 +235,7 @@ export default function DeliveryPanel() {
               <p className="text-xs text-slate-500 flex items-center gap-1">
                 <Phone className="w-3 h-3 shrink-0" /> {o.buyerName} · {o.buyerPhone}
               </p>
+              {subTab === 'delivery' && <DriverPackageList order={o} onChanged={load} />}
             </div>
             {subTab === 'delivery' && o.status === 'DELIVERY_FAILED' ? (
               <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-2.5 rounded-lg max-w-[16rem] shrink-0">
@@ -280,13 +282,17 @@ export default function DeliveryPanel() {
                   // Picking up happens by scanning the label's QR code with
                   // the phone's camera (it opens ScanPickupPage), not here.
                   <p className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2.5 rounded-lg max-w-[16rem]">
-                    <ScanLine className="w-4 h-4 shrink-0" /> Scan the package label with your phone camera to pick it up
+                    <ScanLine className="w-4 h-4 shrink-0" />{' '}
+                    {o.packages?.length > 1 ? 'Scan every package label with your phone camera to pick them up' : 'Scan the package label with your phone camera to pick it up'}
                   </p>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setDeliveringOrderId(o.id)}
-                    className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition"
+                    // Every package scanned at the door first (DriverPackageList).
+                    disabled={o.packages?.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED')}
+                    title={o.packages?.some((p) => p.status !== 'DELIVERY_SCAN_VERIFIED') ? 'Scan every package at the door first' : undefined}
+                    className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition disabled:opacity-40"
                   >
                     Mark Delivered
                   </button>

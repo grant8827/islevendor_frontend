@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { printOrderLabel } from '../../lib/printLabel.js';
 import { itemsOf } from '../../lib/orderItems.js';
 import OpenInMaps from '../OpenInMaps.jsx';
+import OrderPackagesPanel from './OrderPackagesPanel.jsx';
 
 const METHOD = {
   ISLEDASH: { label: 'IsleDash', icon: Truck, ready: 'Mark Boxed & Ready for Pickup' },
@@ -14,11 +15,11 @@ const METHOD = {
 };
 
 /**
- * The warehouse/shop packing queue: paid orders waiting to be boxed, plus —
- * for orders that don't go out with IsleDash — ones that are ready and
- * waiting for the customer to collect or for the seller's own delivery. The
- * seller finishes those itself; IsleDash orders leave the queue once a
- * driver is offered them.
+ * The warehouse/shop packing queue: paid orders waiting to be boxed, and
+ * ready ones waiting for the customer to collect, the seller's own delivery,
+ * or an IsleDash driver. An IsleDash order's packages each get a label here
+ * (OrderPackagesPanel); it stays until the driver has scanned and collected
+ * every package.
  *
  * `ordersEndpoint` is the business's GET .../orders route; `seller` is what
  * the printed label shows as the sender; `shareOf(order)` is the money line
@@ -41,7 +42,7 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
       apiRequest(`${ordersEndpoint}?status=READY_FOR_PICKUP`),
       apiRequest(`${ordersEndpoint}?status=DELIVERY_FAILED`),
     ])
-      .then(([packing, ready, failed]) => setOrders([...failed, ...packing, ...ready.filter((o) => o.deliveryMethod !== 'ISLEDASH')]))
+      .then(([packing, ready, failed]) => setOrders([...failed, ...packing, ...ready]))
       .catch((err) => notify(err.message))
       .finally(() => setLoading(false));
   }, [ordersEndpoint, notify]);
@@ -219,15 +220,21 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                   )}
                 </div>
               )}
+              {order.deliveryMethod === 'ISLEDASH' && <OrderPackagesPanel order={order} onChanged={load} />}
+              {order.deliveryMethod === 'ISLEDASH' && isReady ? (
+                <p className="text-xs text-slate-500">Offered to your drivers. The driver scans every package here, then confirms the pickup.</p>
+              ) : (
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => printOrderLabel({ order, seller })}
-                  className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 px-3 rounded-lg transition shrink-0"
-                >
-                  <Printer className="w-4 h-4" />
-                  Print Label
-                </button>
+                {order.deliveryMethod !== 'ISLEDASH' && (
+                  <button
+                    type="button"
+                    onClick={() => printOrderLabel({ order, seller })}
+                    className="flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2.5 px-3 rounded-lg transition shrink-0"
+                  >
+                    <Printer className="w-4 h-4" />
+                    Print Label
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy === order.id}
@@ -238,6 +245,7 @@ export default function PackingQueue({ ordersEndpoint, seller, shareOf, showRese
                   {isReady ? method.complete : method.ready}
                 </button>
               </div>
+              )}
             </div>
           );
         })}

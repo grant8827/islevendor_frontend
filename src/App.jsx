@@ -15,6 +15,7 @@ import ResellerOnboardingPage from './pages/onboarding/ResellerOnboardingPage.js
 import VendorOnboardingPage from './pages/onboarding/VendorOnboardingPage.jsx';
 import DriverOnboardingPage from './pages/onboarding/DriverOnboardingPage.jsx';
 import IsleDashLoginPage from './pages/isledash/IsleDashLoginPage.jsx';
+import PackageScanPage from './pages/isledash/PackageScanPage.jsx';
 import IsleDashApp from './pages/isledash/IsleDashApp.jsx';
 import ScanPickupPage from './pages/isledash/ScanPickupPage.jsx';
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx';
@@ -81,6 +82,16 @@ export default function App() {
       {/* Where the QR code on a printed shipping label (see printLabel.js)
           points — a logged-out scan bounces through IsleDash's own login,
           same as /isledash above, and returns here afterward. */}
+      {/* Where a package label's QR points (printPackageLabels.js): one
+          scan per package, at pickup and again at the door. */}
+      <Route
+        path="/isledash/p/:code"
+        element={
+          <ProtectedRoute redirectTo="/isledash/login">
+            <PackageScanPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/isledash/scan/:orderId"
         element={

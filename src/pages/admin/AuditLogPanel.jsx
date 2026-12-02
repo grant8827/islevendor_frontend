@@ -32,6 +32,12 @@ const ACTIONS = {
   'settings.vehicle_limits_changed': 'IsleDash vehicle limits changed',
   'dispatch.driver_assigned': 'Driver assigned by hand',
   'shipping.report_exported': 'Shipping report exported',
+  'shipment.exceeds_quote': 'Packages bigger than quoted',
+  'shipment.package_override_approved': 'Oversized packages approved',
+  'package.label_replaced': 'Package label replaced',
+  'package.exception': 'Package held',
+  'package.exception_resolved': 'Held package sorted',
+  'package.cancelled': 'Package taken out of a shipment',
 };
 
 function detailOf(event) {
@@ -60,6 +66,8 @@ function detailOf(event) {
       .join(' · ');
   }
   if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
+  if (event.action === 'shipment.exceeds_quote' || event.action === 'shipment.package_override_approved') return metadata.reason ?? '';
+  if (event.action.startsWith('package.')) return [metadata.trackingNumber, metadata.reason, metadata.note].filter(Boolean).join(': ');
   if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
   if (event.action === 'settings.vehicle_limits_changed') {
     const before = Object.fromEntries((metadata.before ?? []).map((v) => [v.vehicleType, v]));
