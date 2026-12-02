@@ -37,11 +37,16 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The login response is the bare account; /auth/me adds what the portals
+  // route on (a driver's profile, a staff login's owner). Without it a
+  // freshly signed-in driver was shown "Finish your driver application"
+  // until they refreshed the page.
   const login = useCallback(async (email, password) => {
     const { user, token } = await apiRequest('/auth/login', { method: 'POST', body: { email, password }, auth: false });
     setToken(token);
-    setUser(user);
-    return user;
+    const full = await apiRequest('/auth/me').catch(() => user);
+    setUser(full);
+    return full;
   }, []);
 
   const register = useCallback(async (input) => {
