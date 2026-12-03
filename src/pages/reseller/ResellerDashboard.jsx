@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LayoutDashboard, Store, Warehouse as WarehouseIcon, Package, UserRound, ListOrdered, MessageSquare, Wallet } from 'lucide-react';
+import { LayoutDashboard, Store, Warehouse as WarehouseIcon, Package, UserRound, ListOrdered, MessageSquare, MessagesSquare, Wallet } from 'lucide-react';
+import MessagesPanel from '../../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../../components/messages/useOrderMessagesUnread.js';
 import { apiRequest } from '../../api/client.js';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
 import DashboardSidebar from '../../components/dashboard/DashboardSidebar.jsx';
@@ -21,6 +23,7 @@ import ResellerOverviewStats from './ResellerOverviewStats.jsx';
 const earningOf = (order) => Number(order.resellerMarginJmd);
 
 export default function ResellerDashboard() {
+  const unreadMessages = useOrderMessagesUnread();
   const [store, setStore] = useState(undefined); // undefined = loading, null = none yet
   const [activeTab, setActiveTab] = useState('overview');
   const [pendingCount, setPendingCount] = useState(0);
@@ -91,6 +94,7 @@ export default function ResellerDashboard() {
     { key: 'products', label: 'Products', icon: Package },
     { key: 'store', label: 'My Store', icon: Store },
     { key: 'orders', label: 'Orders', icon: ListOrdered },
+    { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
     { key: 'payouts', label: 'Payouts', icon: Wallet },
     { key: 'feedback', label: 'Feedback', icon: MessageSquare },
     { key: 'warehouses', label: 'Applications', icon: WarehouseIcon, badge: pendingCount },
@@ -128,6 +132,7 @@ export default function ResellerDashboard() {
               onStoreUpdated={(patch) => setStore((current) => ({ ...current, ...patch }))}
             />}
           {activeTab === 'orders' && <OrdersPanel endpoint={`/commerce/stores/${store.id}/orders`} />}
+          {activeTab === 'messages' && <MessagesPanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}
           {activeTab === 'feedback' && <FeedbackPanel endpoint={`/commerce/stores/${store.id}/feedback`} />}
           {activeTab === 'warehouses' && <WarehousesPanel />}

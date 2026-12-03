@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, Wallet, Truck, Store, Undo2, X } from 'lucide-react';
+import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, MessagesSquare, Wallet, Truck, Store, Undo2, X } from 'lucide-react';
+import MessagesPanel from '../../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../../components/messages/useOrderMessagesUnread.js';
 import { apiRequest } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
@@ -30,6 +32,7 @@ import DashboardLoadError from '../../components/dashboard/DashboardLoadError.js
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 
 export default function WarehouseDashboard() {
+  const unreadMessages = useOrderMessagesUnread();
   const { user } = useAuth();
   // A login a warehouse admin created via the Staff tab — it only ever works
   // inside warehouses it was added to, and can't register its own.
@@ -168,6 +171,7 @@ export default function WarehouseDashboard() {
     ? [
         { key: 'products', label: 'Products', icon: Package, badge: stats.productCount },
         { key: 'orders', label: 'Orders', icon: ListOrdered },
+        { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
         { key: 'feedback', label: 'Feedback', icon: MessageSquare },
         { key: 'applications', label: 'Applications', icon: Briefcase, badge: stats.pendingApplications + stats.pendingDeliveryApplications },
         { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
@@ -177,6 +181,7 @@ export default function WarehouseDashboard() {
         { key: 'warehouse', label: 'My Warehouse', icon: WarehouseIcon },
         { key: 'products', label: 'Products', icon: Package, badge: stats.productCount },
         { key: 'orders', label: 'Orders', icon: ListOrdered },
+        { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
         { key: 'store', label: 'My Store', icon: Store },
         { key: 'shipping', label: 'Shipping', icon: Truck },
         ...(isOwner ? [{ key: 'payouts', label: 'Payouts', icon: Wallet }] : []),
@@ -275,6 +280,7 @@ export default function WarehouseDashboard() {
             />
           )}
           {tab === 'payouts' && <PayoutsPanel />}
+          {tab === 'messages' && <MessagesPanel />}
           {tab === 'feedback' && <FeedbackPanel endpoint={`/warehouse/${warehouse.id}/feedback`} showSeller />}
           {tab === 'applications' && (
             <ApplicationsPage

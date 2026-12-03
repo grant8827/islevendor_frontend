@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, MapPinned, Search, Undo2 } from 'lucide-react';
+import { ClipboardList, MapPinned, MessageSquare, Search, Undo2 } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import StarRating from '../marketplace/StarRating.jsx';
 import RefundOrderModal from './RefundOrderModal.jsx';
 import OrderTrackingList from './OrderTrackingList.jsx';
 import ProofOfDeliveryModal from '../ProofOfDeliveryModal.jsx';
+import OrderChat from '../messages/OrderChat.jsx';
 import { itemsList, itemsOf } from '../../lib/orderItems.js';
 
 const SUBTABS = [
@@ -50,6 +51,7 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
   const [orders, setOrders] = useState(null);
   const [search, setSearch] = useState('');
   const [refundingOrder, setRefundingOrder] = useState(null);
+  const [chatOrder, setChatOrder] = useState(null);
 
   useEffect(() => {
     setOrders(null);
@@ -128,6 +130,7 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
                     <th className="px-5 py-3">Proof</th>
                     <th className="px-5 py-3">Rating</th>
                     <th className="px-5 py-3">Date</th>
+                    <th className="px-5 py-3">Chat</th>
                     {refundEndpoint && <th className="px-5 py-3">Refund</th>}
                   </tr>
                 </thead>
@@ -182,6 +185,21 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
                         )}
                       </td>
                       <td className="px-5 py-3 text-slate-500">{new Date(o.createdAt).toLocaleDateString()}</td>
+                      <td className="px-5 py-3">
+                        {/* Customer, driver, seller or reseller — whoever the order has. */}
+                        {o.status === 'AWAITING_PAYMENT' ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setChatOrder(o)}
+                            className="flex items-center gap-1 text-[10px] font-bold uppercase text-secondary hover:text-secondary-dark"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            Message
+                          </button>
+                        )}
+                      </td>
                       {refundEndpoint && (
                         <td className="px-5 py-3">
                           {REFUNDABLE_STATUSES.includes(o.status) ? (
@@ -216,6 +234,7 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
         />
       )}
       {proofOf && <ProofOfDeliveryModal orderId={proofOf} onClose={() => setProofOf(null)} />}
+      {chatOrder && <OrderChat orderId={chatOrder.id} title={`Order #${orderNumberOf(chatOrder)} · ${itemsList(chatOrder)}`} onClose={() => setChatOrder(null)} />}
     </div>
   );
 }

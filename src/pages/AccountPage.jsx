@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { User, Package, ImageOff, LogOut, MapPin, Zap, KeyRound, FileCheck2 } from 'lucide-react';
+import { User, Package, ImageOff, LogOut, MapPin, Zap, KeyRound, FileCheck2, MessageSquare } from 'lucide-react';
 import ProofOfDeliveryModal from '../components/ProofOfDeliveryModal.jsx';
 import OrderReturn from '../components/OrderReturn.jsx';
+import OrderChat from '../components/messages/OrderChat.jsx';
+import MessagesPanel from '../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../components/messages/useOrderMessagesUnread.js';
 import { getSocket } from '../lib/socket.js';
 import OrderLiveTracking from '../components/OrderLiveTracking.jsx';
 import { apiRequest } from '../api/client.js';
@@ -176,6 +179,30 @@ function AccountPanel() {
 
 // One item in an order, with its own rating once the order is delivered —
 // an order can hold several items and each is rated separately.
+// Message the driver, seller or reseller about this item's order — whoever
+// the order has (order.messaging, from GET /orders/mine).
+function MessageButtons({ order, item }) {
+  const [chatWith, setChatWith] = useState(null);
+  const m = order.messaging;
+  if (!m?.open) return null;
+  const who = [m.driver && ['DRIVER', 'Message driver'], ['SELLER', 'Message seller'], m.reseller && ['RESELLER', 'Message reseller']].filter(Boolean);
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {who.map(([side, label]) => (
+        <button
+          key={side}
+          type="button"
+          onClick={() => setChatWith(side)}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-secondary border border-secondary/40 rounded-full px-2.5 py-1 hover:bg-secondary/5"
+        >
+          <MessageSquare className="w-3.5 h-3.5" /> {label}
+        </button>
+      ))}
+      {chatWith && <OrderChat orderId={order.id} title={item.title} start={{ with: chatWith }} onClose={() => setChatWith(null)} />}
+    </div>
+  );
+}
+
 function OrderItemRow({ order, item, onRated }) {
   const { notify } = useToast();
   const [rating, setRating] = useState(item.myRating);
@@ -219,6 +246,7 @@ function OrderItemRow({ order, item, onRated }) {
           <p className="text-sm font-bold text-slate-900">{item.title}</p>
         )}
         <p className="text-xs text-slate-500 mt-0.5">Qty {item.quantity}</p>
+        <MessageButtons order={order} item={item} />
 
         {rateable && (
           <div className="mt-2">
@@ -413,12 +441,14 @@ function OrdersPanel() {
 const TABS = [
   { key: 'account', label: 'Account', icon: User },
   { key: 'orders', label: 'Orders', icon: Package },
+  { key: 'messages', label: 'Messages', icon: MessageSquare },
 ];
 
 export default function AccountPage() {
   const { signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'account';
+  const unreadMessages = useOrderMessagesUnread();
 
   return (
     <div className="min-h-screen bg-surface">
@@ -444,6 +474,7 @@ export default function AccountPage() {
             >
               <Icon className="w-4 h-4" />
               {label}
+              {key === 'messages' && unreadMessages > 0 && <span className="bg-red-600 text-white rounded-full text-[10px] px-1.5">{unreadMessages}</span>}
             </button>
           ))}
         </div>
@@ -455,6 +486,7 @@ export default function AccountPage() {
           </>
         )}
         {activeTab === 'orders' && <OrdersPanel />}
+        {activeTab === 'messages' && <MessagesPanel heading="Messages" intro="Private chats with drivers and sellers about your orders. To start one, press Message on an item in Orders." />}
       </main>
     </div>
   );
