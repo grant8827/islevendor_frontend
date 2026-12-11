@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { apiRequest } from '../../api/client.js';
 import DeliveryAddressInput from '../DeliveryAddressInput.jsx';
+import AuthPrompt from '../AuthPrompt.jsx';
 import { useDeliveryAddress } from '../../hooks/useDeliveryAddress.js';
 
 const formatJmd = (value) => `J$${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -30,6 +31,8 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
   const delivery = useDeliveryAddress(user);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState(null);
+  // A guest pressing checkout: log in or sign up, then back here.
+  const [askToSignIn, setAskToSignIn] = useState(false);
   // The server's view of these items (POST /orders/quote): live prices,
   // stock, and each seller's delivery options. Null while loading.
   const [quote, setQuote] = useState(null);
@@ -104,8 +107,8 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
     setError(null);
 
     if (!user) {
-      // Back here after logging in, with the same items.
-      navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+      // Back here after logging in or signing up, with the same items.
+      setAskToSignIn(true);
       return;
     }
     if (needsAddress && !delivery.text.trim()) {
@@ -297,7 +300,7 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
         {needsAddress && <DeliveryAddressInput delivery={delivery} />}
 
         {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
-        {!user && <p className="text-xs text-slate-500">You'll need to log in to check out.</p>}
+        {!user && <p className="text-xs text-slate-500">You'll log in or create an account before paying.</p>}
 
         <p className="text-[11px] text-slate-500">
           You'll pay securely by card on WiPay's page, then come back here.
@@ -305,9 +308,11 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
           {quote?.cardFeePaidBy === 'split' && ' WiPay adds part of the card processing fee there, so the amount charged may be a little higher than this total.'}
         </p>
         <button type="button" onClick={handleCheckout} disabled={placing || !canCheckout} className="btn-primary w-full disabled:opacity-60 text-sm py-3">
-          {placing ? 'Placing order…' : user ? 'Pay with card' : 'Log in to Checkout'}
+          {placing ? 'Placing order…' : user ? 'Pay with card' : 'Continue to Checkout'}
         </button>
       </div>
+
+      {askToSignIn && <AuthPrompt returnTo={location.pathname + location.search} onClose={() => setAskToSignIn(false)} />}
     </div>
   );
 }
