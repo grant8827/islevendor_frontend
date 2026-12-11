@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import AddressFields from '../components/AddressFields.jsx';
 import { EMPTY_ADDRESS, addressPayload } from '../lib/address.js';
+import { nextQuery, safeReturnPath } from '../lib/returnTo.js';
 
 // Customer sign-up: the "Sign up" link beside "Log in" on every page.
 // Businesses apply through their own pages (/join/*) instead; the backend's
@@ -11,6 +12,10 @@ import { EMPTY_ADDRESS, addressPayload } from '../lib/address.js';
 export default function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  // Back to where they were (e.g. a checkout) once the account exists —
+  // registering signs them in.
+  const [searchParams] = useSearchParams();
+  const next = safeReturnPath(searchParams.get('next'), null);
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', fullName: '', phoneNumber: '' });
   const [address, setAddress] = useState(EMPTY_ADDRESS);
   const [error, setError] = useState(null);
@@ -31,7 +36,7 @@ export default function RegisterPage() {
     try {
       const { confirmPassword: _confirm, ...details } = form;
       await register({ ...details, role: 'CUSTOMER', address: addressPayload(address) });
-      navigate('/', { replace: true });
+      navigate(next ?? '/', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -86,7 +91,7 @@ export default function RegisterPage() {
       </form>
 
       <p className="text-sm text-slate-600 mt-4">
-        Already have an account? <Link to="/login">Log in</Link>
+        Already have an account? <Link to={`/login${nextQuery(next)}`}>Log in</Link>
       </p>
     </section>
   );

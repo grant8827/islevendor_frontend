@@ -334,7 +334,7 @@ function OrderRow({ order, onRated }) {
           {order.sellerName && <p className="text-xs font-bold text-slate-700">From {order.sellerName}</p>}
           <p className="text-xs text-slate-500 mt-0.5">
             #{order.id.slice(0, 8)} · {new Date(order.createdAt).toLocaleDateString('en-JM', { year: 'numeric', month: 'short', day: 'numeric' })}
-            {order.deliveryMethod && <> · {DELIVERY_LABELS[order.deliveryMethod]}</>}
+            {order.deliveryMethod && <> · {order.courierName ? `By ${order.courierName}` : DELIVERY_LABELS[order.deliveryMethod]}</>}
             {order.isExpress && (
               <span className="ml-1 inline-flex items-center gap-0.5 text-amber-700 font-bold">
                 <Zap className="w-3 h-3" /> Express

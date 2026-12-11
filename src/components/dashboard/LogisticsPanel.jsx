@@ -338,7 +338,7 @@ function PackagingTemplates({ kind, id, readOnly }) {
 
 // ─── Couriers ────────────────────────────────────────────────────────────
 
-const blankCourier = { companyName: '', contactName: '', phoneNumber: '', email: '', website: '', trackingUrlTemplate: '', rateMethod: 'FIXED', fixedFeeJmd: '', includedWeightLb: '', perLbJmd: '', perKmJmd: '', parishFees: {}, parishes: [], maxWeightLb: '', maxLengthIn: '', deliveryTime: '', instructions: '', isActive: true, isDefault: false };
+const blankCourier = { companyName: '', contactName: '', phoneNumber: '', email: '', website: '', trackingUrlTemplate: '', rateMethod: 'FIXED', fixedFeeJmd: '', includedWeightLb: '', perLbJmd: '', perKmJmd: '', parishFees: {}, parishes: [], maxWeightLb: '', maxLengthIn: '', deliveryTime: '', instructions: '', isActive: true, isDefault: false, offeredAtCheckout: false };
 
 function rateText(c) {
   const j = (v) => `J$${Number(v).toLocaleString()}`;
@@ -369,6 +369,7 @@ function Couriers({ kind, id, readOnly }) {
     const fees = Object.fromEntries(Object.entries(v.parishFees).filter(([, fee]) => fee !== '' && fee !== null).map(([p, fee]) => [p, Number(fee)]));
     const body = {
       ...v,
+      offeredAtCheckout: v.rateMethod !== 'CUSTOM' && Boolean(v.offeredAtCheckout),
       fixedFeeJmd: num(v.fixedFeeJmd),
       includedWeightLb: num(v.includedWeightLb),
       perLbJmd: num(v.perLbJmd),
@@ -382,7 +383,7 @@ function Couriers({ kind, id, readOnly }) {
 
   const m = form?.values.rateMethod;
   return (
-    <Section icon={Truck} title="Your couriers" note="Outside couriers you send your own deliveries with. Pick one when sending an order to fill in its tracking link and see its cost." readOnly={readOnly} onAdd={() => setForm({ row: null, values: { ...blankCourier, isDefault: !rows?.length } })}>
+    <Section icon={Truck} title="Your couriers" note="Outside couriers you send your own deliveries with. Pick one when sending an order to fill in its tracking link and see its cost. Turn on “Show to buyers at checkout” to let buyers choose one and pay its price." readOnly={readOnly} onAdd={() => setForm({ row: null, values: { ...blankCourier, isDefault: !rows?.length } })}>
       {rows?.length === 0 && !form && <p className="text-xs text-slate-500">None yet.</p>}
       <ul className="space-y-1.5">
         {rows?.map((c) => (
@@ -390,6 +391,7 @@ function Couriers({ kind, id, readOnly }) {
             <div>
               <p className="font-bold text-slate-900">
                 {c.companyName} {c.isDefault && <span className="font-normal text-primary">· default</span>} {!c.isActive && <span className="font-normal text-slate-400">· not in use</span>}
+                {c.offeredAtCheckout && c.isActive && <span className="font-normal text-emerald-700"> · buyers can choose it</span>}
               </p>
               <p className="text-slate-500">{[rateText(c), c.deliveryTime, c.parishes?.length ? `${c.parishes.length} parishes` : 'all parishes'].filter(Boolean).join(' · ')}</p>
               <p className="text-slate-400">{[c.contactName, c.phoneNumber, c.email].filter(Boolean).join(' · ')}</p>
@@ -492,6 +494,14 @@ function Couriers({ kind, id, readOnly }) {
               <input type="checkbox" checked={form.values.isActive} onChange={set('isActive')} /> In use
             </label>
           </div>
+          {/* Buyers pick it at checkout, at these rates (backend lib/itemDelivery.ts). */}
+          <label className={`flex items-start gap-2 text-xs ${m === 'CUSTOM' ? 'text-slate-400' : 'text-slate-700'}`}>
+            <input type="checkbox" className="mt-0.5" disabled={m === 'CUSTOM'} checked={m !== 'CUSTOM' && Boolean(form.values.offeredAtCheckout)} onChange={set('offeredAtCheckout')} />
+            <span>
+              <strong>Show to buyers at checkout</strong> — buyers can choose this courier and pay its price; the fee comes to you and you book the courier.
+              {m === 'CUSTOM' && ' Set its rates first: a courier that quotes each time has no price to show.'}
+            </span>
+          </label>
         </FormShell>
       )}
     </Section>

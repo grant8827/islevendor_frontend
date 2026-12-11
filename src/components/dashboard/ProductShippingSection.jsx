@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Calculator, Gift, Package } from 'lucide-react';
+import { Calculator, Gift, Package, Truck } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { money } from '../../lib/isleDashPricing.js';
 
@@ -46,6 +46,16 @@ export const EMPTY_SHIPPING = {
   freeShippingAcknowledged: false,
   freeShippingPolicyVersion: null,
   acknowledgedVersion: null,
+  // Ways this item may NOT ship, and its free shipper (backend
+  // lib/itemDelivery.ts). Empty: every way the business offers.
+  blockedDeliveryMethods: [],
+  blockedCourierIds: [],
+  freeShippingOption: null,
+  // This item's own-delivery cost, as typed; '' = the Shipping tab's fee.
+  ownDeliveryFee: '',
+  // Whether "Your own delivery" is ticked; null until the seller touches it
+  // (then it follows the saved settings — see ownDeliveryTicked).
+  ownDeliveryOn: null,
 };
 
 const shown = (v) => (v === null || v === undefined ? '' : String(Number(v)));
@@ -66,6 +76,11 @@ export function shippingFromProduct(p) {
     pickupLocationId: p.pickupLocationId || '',
     offersFreeShipping: Boolean(p.offersFreeShipping),
     acknowledgedVersion: p.offersFreeShipping ? p.freeShippingPolicyVersion || null : null,
+    blockedDeliveryMethods: p.blockedDeliveryMethods || [],
+    blockedCourierIds: p.blockedCourierIds || [],
+    freeShippingOption: p.freeShippingOption || null,
+    ownDeliveryFee: p.ownDeliveryFeeJmd === null || p.ownDeliveryFeeJmd === undefined ? '' : String(Number(p.ownDeliveryFeeJmd)),
+    ownDeliveryOn: null,
   };
 }
 
@@ -88,7 +103,54 @@ export function shippingToBody(s) {
     pickupLocationId: s.pickupLocationId || null,
     offersFreeShipping: s.offersFreeShipping,
     ...(s.offersFreeShipping && s.freeShippingAcknowledged ? { freeShippingAcknowledged: true, freeShippingPolicyVersion: s.freeShippingPolicyVersion } : {}),
+    blockedDeliveryMethods: s.blockedDeliveryMethods,
+    blockedCourierIds: s.blockedCourierIds,
+    freeShippingOption: s.offersFreeShipping ? s.freeShippingOption : null,
+    ownDeliveryFeeJmd: s.blockedDeliveryMethods.includes('SELLER_DELIVERY') || s.ownDeliveryFee === '' ? null : Number(s.ownDeliveryFee),
   };
+}
+
+/**
+ * Whether "Your own delivery" shows ticked: as the seller set it, else on
+ * when it isn't unticked and has a price (the item's or the Shipping tab's).
+ */
+function ownDeliveryTicked(s, shop) {
+  if (s.ownDeliveryOn !== null) return s.ownDeliveryOn;
+  return !s.blockedDeliveryMethods.includes('SELLER_DELIVERY') && (shop?.defaultFeeJmd != null || s.ownDeliveryFee !== '');
+}
+
+const jmd = (v) => `J$${Number(v).toLocaleString('en-JM', { maximumFractionDigits: 2 })}`;
+
+const COURIER = 'COURIER:';
+const courierIdOf = (key) => (key.startsWith(COURIER) ? key.slice(COURIER.length).toLowerCase() : null);
+
+/** Whether the item's settings let it ship by `key`. */
+function itemShipsBy(s, key) {
+  const courierId = courierIdOf(key);
+  return courierId ? !s.blockedCourierIds.some((id) => id.toLowerCase() === courierId) : !s.blockedDeliveryMethods.includes(key);
+}
+
+/** The settings with `key` ticked or unticked. */
+function withShipper(s, key, on) {
+  if (key === 'SELLER_DELIVERY') s = { ...s, ownDeliveryOn: on, ...(on ? {} : { ownDeliveryFee: '' }) };
+  const courierId = courierIdOf(key);
+  const next = courierId
+    ? { ...s, blockedCourierIds: on ? s.blockedCourierIds.filter((id) => id.toLowerCase() !== courierId) : [...s.blockedCourierIds, courierId] }
+    : { ...s, blockedDeliveryMethods: on ? s.blockedDeliveryMethods.filter((m) => m !== key) : [...s.blockedDeliveryMethods, key] };
+  // A free shipper the item no longer ships by falls back to the Shipping tab's.
+  return !on && s.freeShippingOption?.toLowerCase() === key.toLowerCase() ? { ...next, freeShippingOption: null } : next;
+}
+
+/** Every way the business can ship an item, with prices (backend GET /logistics/:kind/:id/item-shippers). */
+function useItemShippers(from) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!from?.id) return;
+    apiRequest(`/logistics/${from.kind}/${from.id}/item-shippers`)
+      .then(setResult)
+      .catch(() => setResult(null));
+  }, [from?.kind, from?.id]);
+  return result;
 }
 
 // The free-shipping wording, fetched once per page.
@@ -134,6 +196,15 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
   const agreedAlready = policy && value.acknowledgedVersion === policy.version;
   const actualLb = (body.weightLb ?? 0) + (body.packagingWeightLb ?? 0);
   const { locations, templates } = useLogistics(from);
+  const shippers = useItemShippers(from);
+  const ownShipper = shippers?.shippers.find((x) => x.key === 'SELLER_DELIVERY') ?? null;
+  const ownOn = ownDeliveryTicked(value, ownShipper);
+  // Ticked, and able to go: own delivery needs a price (the item's or the Shipping tab's).
+  const ticked = (x) => x.available !== false && (x.key === 'SELLER_DELIVERY' ? ownOn : itemShipsBy(value, x.key));
+  const usable = (x) => ticked(x) && (x.key !== 'SELLER_DELIVERY' || value.ownDeliveryFee !== '' || x.defaultFeeJmd != null);
+  const allowedShippers = shippers?.shippers.filter(usable) ?? [];
+  const priceOf = (x) => (x.key === 'SELLER_DELIVERY' && value.ownDeliveryFee !== '' ? `${jmd(value.ownDeliveryFee)} per delivery` : x.price);
+  const freeShipper = shippers?.shippers.find((x) => x.key.toLowerCase() === value.freeShippingOption?.toLowerCase()) ?? null;
 
   // A packaging template fills the box: its type, size and empty weight,
   // in whatever units the form is showing.
@@ -262,6 +333,65 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
         </div>
       </div>
 
+      {shippers && shippers.shippers.length > 0 && (
+        <div className="border-t border-slate-100 pt-3 space-y-2">
+          <p className="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <Truck className="w-4 h-4 text-primary" /> How this item can ship
+          </p>
+          <p className="text-[11px] text-slate-500 -mt-1">Buyers choose from the ones ticked. Untick any that don't suit this item — say, no courier for something fragile.</p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {shippers.shippers.map((x) => {
+              const off = x.available === false;
+              const own = x.key === 'SELLER_DELIVERY';
+              return (
+                <div key={x.key} className={`border border-slate-200 rounded-lg px-3 py-2 text-xs ${off ? 'bg-slate-50' : ''}`}>
+                  <label className={`flex items-start gap-2 ${off ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 accent-primary"
+                      disabled={off}
+                      checked={ticked(x)}
+                      onChange={(e) => onChange(withShipper(value, x.key, e.target.checked))}
+                    />
+                    <span>
+                      <span className={`block font-bold ${off ? 'text-slate-400' : 'text-slate-900'}`}>{x.label}</span>
+                      <span className="block text-slate-500">{[off ? x.price : priceOf(x), x.deliveryTime].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </label>
+                  {own && ownOn && (
+                    <label className="block mt-2 pl-5">
+                      <span className="block text-slate-500 mb-1">
+                        Delivery cost for this item (J$){x.defaultFeeJmd != null ? ` — blank uses your Shipping tab’s ${jmd(x.defaultFeeJmd)}` : ''}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        required={x.defaultFeeJmd == null}
+                        aria-label="Own delivery cost for this item"
+                        placeholder={x.defaultFeeJmd != null ? String(Number(x.defaultFeeJmd)) : 'e.g. 1000'}
+                        value={value.ownDeliveryFee}
+                        onChange={(e) => onChange({ ...value, ownDeliveryFee: e.target.value })}
+                        className={inputClass}
+                      />
+                    </label>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {allowedShippers.length === 0 && <p className="text-xs text-red-600" role="alert">Leave at least one way for this item to ship.</p>}
+          <p className="text-[11px] text-slate-500">
+            Buying several of your items in one order? Your own delivery charges the highest of their costs once, plus your Shipping tab’s extra-item percent for each more.
+          </p>
+          {shippers.notAtCheckout.length > 0 && (
+            <p className="text-[11px] text-slate-500">
+              Not offered to buyers: {shippers.notAtCheckout.map((c) => `${c.label} (${c.why})`).join(', ')}. Turn on “Show to buyers at checkout” for a courier in the Shipping tab’s Logistics.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="border-t border-slate-100 pt-3 space-y-2">
         <label className="flex items-center gap-2 text-sm font-bold text-slate-800">
           <input
@@ -287,6 +417,35 @@ export default function ProductShippingSection({ value, onChange, from, priceJmd
                   />
                   I understand and agree
                 </label>
+              </div>
+            )}
+            {shippers && (
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">Free shipping with</label>
+                <select
+                  value={value.freeShippingOption ?? ''}
+                  onChange={(e) => onChange({ ...value, freeShippingOption: e.target.value || null })}
+                  className={`${selectClass} w-full`}
+                >
+                  <option value="">The free methods in your Shipping tab</option>
+                  {allowedShippers
+                    .filter((x) => x.canBeFree)
+                    .map((x) => (
+                      <option key={x.key} value={x.key}>
+                        {x.label}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-[11px] text-slate-600 mt-1">
+                  {freeShipper ? (
+                    <>
+                      Buyers who choose <strong>{freeShipper.label}</strong> pay nothing for delivery; you pay its fee
+                      {freeShipper.key === 'ISLEDASH' ? ' (see the preview below for an estimate)' : <> — {priceOf(freeShipper)}</>}, taken from the sale’s earnings. Buyers can still pay for any other way ticked above, if they want it faster.
+                    </>
+                  ) : (
+                    'Ships free by the methods chosen in your Shipping tab. Buyers can still pay for any other way ticked above.'
+                  )}
+                </p>
               </div>
             )}
             <p className="text-[11px] text-slate-500">

@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { nextQuery, safeReturnPath } from '../lib/returnTo.js';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  // Where to go after logging in (e.g. back to a checkout). Only a path on
-  // this site: "//evil.com" or a full URL would send them elsewhere.
+  // Where to go after logging in (e.g. back to a checkout).
   const [searchParams] = useSearchParams();
-  const next = searchParams.get('next');
-  const returnTo = next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/dashboard';
+  const next = safeReturnPath(searchParams.get('next'), null);
+  const returnTo = next ?? '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
@@ -47,7 +47,7 @@ export default function LoginPage() {
         {error && <p role="alert">{error}</p>}
       </form>
       <p className="text-sm text-slate-600 mt-4">
-        New to IsleVendor? <Link to="/register">Sign up</Link>
+        New to IsleVendor? <Link to={`/register${nextQuery(next)}`}>Create an account</Link>
       </p>
     </section>
   );

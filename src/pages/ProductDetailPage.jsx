@@ -8,6 +8,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import ProductCard from '../components/marketplace/ProductCard.jsx';
 import Navbar from '../components/marketplace/Navbar.jsx';
 import StarRating from '../components/marketplace/StarRating.jsx';
+import AuthPrompt from '../components/AuthPrompt.jsx';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -22,6 +23,8 @@ export default function ProductDetailPage() {
   // How many to buy: Buy Now takes this many to its checkout, Add to Cart
   // adds this many.
   const [quantity, setQuantity] = useState(1);
+  // A guest pressing Buy Now: log in or sign up first, then on to checkout.
+  const [askToSignIn, setAskToSignIn] = useState(false);
   // Rating eligibility: only set once we know — undefined means "haven't
   // checked yet / not logged in", so the "rate this" widget stays hidden
   // rather than flashing in incorrectly.
@@ -39,6 +42,7 @@ export default function ProductDetailPage() {
     setError(null);
     setActiveImage(0);
     setQuantity(1);
+    setAskToSignIn(false);
     setMyRating(null);
     setRatingOrderId(null);
     setCommentDraft('');
@@ -131,10 +135,15 @@ export default function ProductDetailPage() {
   }
 
   // Buy Now is its own checkout, independent of the cart: delivery options,
-  // fees and the total for just this item, then WiPay. Logging in, if
-  // needed, happens there and comes back to it.
+  // fees and the total for just this item, then WiPay. A guest logs in or
+  // signs up first and comes back to that checkout.
+  const buyNowPath = `/buy-now/${listing.id}?qty=${quantity}`;
   function openBuyNow() {
-    navigate(`/buy-now/${listing.id}?qty=${quantity}`);
+    if (!user) {
+      setAskToSignIn(true);
+      return;
+    }
+    navigate(buyNowPath);
   }
 
   return (
@@ -312,6 +321,8 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {askToSignIn && <AuthPrompt returnTo={buyNowPath} onClose={() => setAskToSignIn(false)} />}
 
         {/* MORE FROM THIS SELLER */}
         {moreFromSeller?.length > 0 && (
