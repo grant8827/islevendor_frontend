@@ -59,7 +59,7 @@ function DeliveryAddressPanel() {
   if (saved === undefined) return null;
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 max-w-lg mt-6">
+    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-bold text-slate-900 text-lg flex items-center gap-2">
           <MapPin className="w-5 h-5 text-primary" /> Delivery address
@@ -145,7 +145,7 @@ const TRACKABLE = new Set(['READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERY_FAILED', '
 function AccountPanel() {
   const { user } = useAuth();
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 max-w-lg">
+    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
       <h2 className="font-bold text-slate-900 text-lg mb-4">Account Details</h2>
       <dl className="space-y-3 text-sm">
         <div className="flex justify-between border-b border-slate-100 pb-2">
@@ -454,7 +454,7 @@ export default function AccountPage() {
     <div className="min-h-screen bg-surface">
       <Navbar />
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main className="w-full px-4 sm:px-6 py-8">
         <div className="flex items-center justify-between gap-4 mb-6">
           <h1 className="text-2xl font-black text-slate-900">My Account</h1>
           <button type="button" onClick={signOut} className="flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-red-700">
@@ -480,10 +480,10 @@ export default function AccountPage() {
         </div>
 
         {activeTab === 'account' && (
-          <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <AccountPanel />
             <DeliveryAddressPanel />
-          </>
+          </div>
         )}
         {activeTab === 'orders' && <OrdersPanel />}
         {activeTab === 'messages' && <MessagesPanel heading="Messages" intro="Private chats with drivers and sellers about your orders. To start one, press Message on an item in Orders." />}

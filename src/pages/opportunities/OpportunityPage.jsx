@@ -49,7 +49,7 @@ export default function OpportunityPage() {
       </div>
 
       {/* HOW IT WORKS */}
-      <div className="max-w-5xl mx-auto px-4 py-14">
+      <div className="w-full px-4 sm:px-6 py-14">
         <h2 className="text-xl font-bold text-slate-900 text-center mb-10">How it works</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {steps.map((step, i) => (
@@ -66,7 +66,7 @@ export default function OpportunityPage() {
 
       {/* HIGHLIGHTS */}
       <div className="bg-white border-y border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 py-14 grid grid-cols-1 sm:grid-cols-3 gap-8">
+        <div className="w-full px-4 sm:px-6 py-14 grid grid-cols-1 sm:grid-cols-3 gap-8">
           {highlights.map((h) => (
             <div key={h.title} className="text-center sm:text-left">
               <div className="w-10 h-10 rounded-lg bg-navy/5 flex items-center justify-center mb-3 mx-auto sm:mx-0">

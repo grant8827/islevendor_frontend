@@ -141,7 +141,7 @@ export default function ProductDetailPage() {
     <div className="min-h-screen bg-surface">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <main className="w-full px-4 sm:px-6 py-8">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 transition mb-4">
           <ArrowLeft className="w-4 h-4" />
           <span>Back to marketplace</span>
@@ -319,7 +319,7 @@ export default function ProductDetailPage() {
             <h2 className="text-lg font-bold text-navy mb-4 border-b border-slate-200 pb-3">
               More from {store.storeName}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-5">
               {moreFromSeller.map((l) => (
                 <ProductCard key={l.id} listing={l} onAddToCart={handleAddToCart} />
               ))}
@@ -331,7 +331,7 @@ export default function ProductDetailPage() {
         {recommended?.length > 0 && (
           <div className="mt-10">
             <h2 className="text-lg font-bold text-navy mb-4 border-b border-slate-200 pb-3">Similar Items</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-5">
               {recommended.map((l) => (
                 <ProductCard key={l.id} listing={l} onAddToCart={handleAddToCart} />
               ))}

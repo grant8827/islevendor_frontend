@@ -186,7 +186,7 @@ export default function AdminPayoutsPanel({ show = 'all' }) {
   const account = platform?.account;
 
   return (
-    <div className="space-y-10 max-w-6xl">
+    <div className="space-y-10">
       {show !== 'queue' && (
       <section>
         <h2 className="font-bold text-navy text-lg mb-1 flex items-center gap-2">

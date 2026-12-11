@@ -25,7 +25,7 @@ export default function PayGateways() {
   useEffect(load, [load]);
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <SectionTitle
         title="Payment gateways"
         description="What IsleVendor can take and send money through. A gateway runs only when the deployment allows it and it isn't paused here — pausing takes effect at once."

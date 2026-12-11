@@ -22,7 +22,7 @@ export default function PayOverview({ onOpen }) {
 
   const paid = data?.payments.PAID;
   return (
-    <div className="space-y-8 max-w-6xl">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionTitle title="Payment overview" description="Card payments through WiPay, what's owed to sellers and drivers, and what needs your attention." />
         <div className="flex gap-1" role="group" aria-label="Period">

@@ -30,7 +30,7 @@ export default function OverviewPanel({ overview, error, onRetry, onOpenApplican
   const pendingTotal = Object.values(overview.pendingApplicants).reduce((sum, n) => sum + n, 0);
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-8">
       <div>
         <h2 className="font-bold text-navy text-lg">Overview</h2>
         <p className="text-xs text-slate-500 mt-1">Where the platform stands right now.</p>

@@ -32,7 +32,7 @@ export default function PayTransactions() {
   useEffect(load, [load]);
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SectionTitle title="Transactions" description="Every card payment attempt through WiPay. One payment can cover several orders from the same checkout." />
       <form
         className="flex flex-wrap gap-2 mb-6"

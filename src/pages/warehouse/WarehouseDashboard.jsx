@@ -216,7 +216,7 @@ export default function WarehouseDashboard() {
           {tab === 'warehouse' && (
             <div>
               <h2 className="font-bold text-navy text-lg mb-4">My Warehouse</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-white border border-slate-200 shadow-sm rounded-xl p-5 space-y-2 text-sm">
                   <p><span className="text-slate-500">Name:</span> <span className="text-slate-900">{warehouse.name}</span></p>
                   <p><span className="text-slate-500">Address:</span> <span className="text-slate-900">{warehouse.addressLine}</span></p>
@@ -260,12 +260,12 @@ export default function WarehouseDashboard() {
                   readOnly={isStaff}
                 />
               </div>
-              <div className="mt-8 max-w-5xl">
+              <div className="mt-8">
                 <LogisticsPanel key={`logistics-${warehouse.id}`} kind="warehouse" id={warehouse.id} readOnly={isStaff} />
               </div>
               {/* Money: owner and admins only, like the backend. */}
               {!isStaff && (
-                <div className="mt-8 max-w-5xl">
+                <div className="mt-8">
                   <ShippingReportCard key={`report-${warehouse.id}`} kind="warehouse" id={warehouse.id} />
                 </div>
               )}

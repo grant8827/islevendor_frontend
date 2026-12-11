@@ -124,7 +124,7 @@ export default function HouseStorePanel({ warehouse }) {
   const available = products.filter((p) => p.isActive && !listedIds.has(p.id));
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-bold text-navy text-lg flex items-center gap-2">
