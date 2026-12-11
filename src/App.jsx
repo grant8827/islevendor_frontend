@@ -4,6 +4,7 @@ import ProtectedRoute from './ProtectedRoute.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import CartPage from './pages/CartPage.jsx';
+import BuyNowPage from './pages/BuyNowPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import StorefrontPage from './pages/StorefrontPage.jsx';
@@ -33,6 +34,7 @@ export default function App() {
           Home — full-width Amazon-style pages, not the simple Layout. */}
       <Route path="/product/:id" element={<ProductDetailPage />} />
       <Route path="/cart" element={<CartPage />} />
+      <Route path="/buy-now/:id" element={<BuyNowPage />} />
 
       {/* A seller's storefront is a full-width shopping page too — own Navbar,
           not the simple Layout's centered column. */}

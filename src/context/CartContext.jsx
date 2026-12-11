@@ -16,11 +16,11 @@ export function CartProvider({ children }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
-  function addItem(listing) {
+  function addItem(listing, quantity = 1) {
     setItems((prev) => {
       const existing = prev.find((i) => i.listingId === listing.id);
       if (existing) {
-        return prev.map((i) => (i.listingId === listing.id ? { ...i, quantity: i.quantity + 1 } : i));
+        return prev.map((i) => (i.listingId === listing.id ? { ...i, quantity: i.quantity + quantity } : i));
       }
       return [
         ...prev,
@@ -37,7 +37,7 @@ export function CartProvider({ children }) {
           retailPriceJmd: Number(listing.retailPriceJmd),
           storeName: listing.store.storeName,
           storeSlug: listing.store.slug,
-          quantity: 1,
+          quantity,
         },
       ];
     });
