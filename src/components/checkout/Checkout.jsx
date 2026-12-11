@@ -217,7 +217,9 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
               <p className="text-xs font-bold text-slate-700 mb-2">How do you want to get {group.items.length > 1 ? 'these' : 'it'}?</p>
               {group.seller.options.length === 0 && (
                 <p className="text-xs text-red-600" role="alert">
-                  This seller hasn't set up any delivery options yet, so {group.items.length > 1 ? 'these items' : 'this item'} can't be ordered right now.
+                  {group.seller.optionsUnavailableReason
+                    ? `${group.seller.optionsUnavailableReason}.`
+                    : `This seller hasn't set up any delivery options yet, so ${group.items.length > 1 ? 'these items' : 'this item'} can't be ordered right now.`}
                 </p>
               )}
               <div className="space-y-2">
