@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { User, Package, ImageOff, LogOut, MapPin, Zap } from 'lucide-react';
+import { User, Package, ImageOff, LogOut, MapPin, Zap, KeyRound, FileCheck2, MessageSquare } from 'lucide-react';
+import ProofOfDeliveryModal from '../components/ProofOfDeliveryModal.jsx';
+import OrderReturn from '../components/OrderReturn.jsx';
+import OrderChat from '../components/messages/OrderChat.jsx';
+import MessagesPanel from '../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../components/messages/useOrderMessagesUnread.js';
+import { getSocket } from '../lib/socket.js';
 import OrderLiveTracking from '../components/OrderLiveTracking.jsx';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -173,6 +179,30 @@ function AccountPanel() {
 
 // One item in an order, with its own rating once the order is delivered —
 // an order can hold several items and each is rated separately.
+// Message the driver, seller or reseller about this item's order — whoever
+// the order has (order.messaging, from GET /orders/mine).
+function MessageButtons({ order, item }) {
+  const [chatWith, setChatWith] = useState(null);
+  const m = order.messaging;
+  if (!m?.open) return null;
+  const who = [m.driver && ['DRIVER', 'Message driver'], ['SELLER', 'Message seller'], m.reseller && ['RESELLER', 'Message reseller']].filter(Boolean);
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {who.map(([side, label]) => (
+        <button
+          key={side}
+          type="button"
+          onClick={() => setChatWith(side)}
+          className="inline-flex items-center gap-1 text-[11px] font-bold text-secondary border border-secondary/40 rounded-full px-2.5 py-1 hover:bg-secondary/5"
+        >
+          <MessageSquare className="w-3.5 h-3.5" /> {label}
+        </button>
+      ))}
+      {chatWith && <OrderChat orderId={order.id} title={item.title} start={{ with: chatWith }} onClose={() => setChatWith(null)} />}
+    </div>
+  );
+}
+
 function OrderItemRow({ order, item, onRated }) {
   const { notify } = useToast();
   const [rating, setRating] = useState(item.myRating);
@@ -216,6 +246,7 @@ function OrderItemRow({ order, item, onRated }) {
           <p className="text-sm font-bold text-slate-900">{item.title}</p>
         )}
         <p className="text-xs text-slate-500 mt-0.5">Qty {item.quantity}</p>
+        <MessageButtons order={order} item={item} />
 
         {rateable && (
           <div className="mt-2">
@@ -247,9 +278,55 @@ function OrderItemRow({ order, item, onRated }) {
 }
 
 const DELIVERY_LABELS = { ISLEDASH: 'IsleDash delivery', SELLER_DELIVERY: 'Delivered by the seller', PICKUP: 'Pick up' };
+// Where each package is, in the customer's words (backend-node lib/packages.ts).
+const PACKAGE_STEPS = {
+  PREPARING: 'Being packed',
+  LABEL_GENERATED: 'Packed',
+  READY_FOR_PICKUP: 'Waiting for the driver',
+  PICKUP_SCAN_VERIFIED: 'With the driver',
+  PICKED_UP: 'On the way',
+  DELIVERY_SCAN_VERIFIED: 'At your door',
+  DELIVERED: 'Delivered',
+  DELIVERY_FAILED: 'Delivery attempt failed',
+  RETURNED: 'Returned to the seller',
+  EXCEPTION: 'Delayed at the seller',
+};
+
+/** The code the customer gives the driver at the door (backend-node lib/deliveryCode.ts). */
+function DeliveryCodeBox({ order }) {
+  const { notify } = useToast();
+  const { code, locked } = order.deliveryCode;
+  async function resend() {
+    try {
+      const { texted } = await apiRequest(`/dispatch/orders/${order.id}/delivery-code/resend`, { method: 'POST' });
+      notify(texted ? 'Sent to your phone.' : 'Your code is shown here — texts aren’t set up yet.');
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+  return (
+    <div className="mb-3 border border-primary/40 bg-primary/5 rounded-lg p-3 text-xs">
+      <p className="font-bold text-navy flex items-center gap-1.5">
+        <KeyRound className="w-4 h-4" /> Your delivery code
+      </p>
+      {locked ? (
+        <p className="text-red-700 mt-1">Locked after too many wrong tries. Contact IsleVendor for a new code.</p>
+      ) : (
+        <>
+          <p className="font-mono text-2xl font-black tracking-[0.3em] text-slate-900 my-1">{code}</p>
+          <p className="text-slate-600">Give it to the IsleDash driver only when your packages arrive, then sign on their phone. Someone receiving for you needs it too.</p>
+          <button type="button" onClick={resend} className="mt-1 font-bold text-primary hover:underline">
+            Send it to my phone again
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 function OrderRow({ order, onRated }) {
   const [tracking, setTracking] = useState(false);
+  const [showProof, setShowProof] = useState(false);
   return (
     <div className="p-5">
       <div className="flex items-start justify-between gap-4 mb-3">
@@ -287,6 +364,30 @@ function OrderRow({ order, onRated }) {
           <OrderLiveTracking orderId={order.id} />
         </div>
       )}
+      {order.deliveryCode && <DeliveryCodeBox order={order} />}
+      {order.receiptNumber && (
+        <button type="button" onClick={() => setShowProof(true)} className="mb-3 flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+          <FileCheck2 className="w-4 h-4" /> Proof of delivery
+        </button>
+      )}
+      {showProof && <ProofOfDeliveryModal orderId={order.id} onClose={() => setShowProof(false)} />}
+      <OrderReturn order={order} onChanged={onRated} />
+      {order.shipmentNumber && order.packages?.length > 0 && (
+        <div className="mb-3 text-xs text-slate-600">
+          <p>
+            Shipment <span className="font-mono font-bold">{order.shipmentNumber}</span> · {order.packages.length} {order.packages.length === 1 ? 'package' : 'packages'}
+          </p>
+          {order.packages.length > 1 && (
+            <ul className="mt-1 space-y-0.5">
+              {order.packages.map((p) => (
+                <li key={p.trackingNumber}>
+                  <span className="font-mono">{p.trackingNumber}</span> — {PACKAGE_STEPS[p.status] ?? p.status}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div className="space-y-3">
         {order.items.map((item) => (
           <OrderItemRow key={item.id} order={order} item={item} onRated={onRated} />
@@ -304,6 +405,15 @@ function OrdersPanel() {
   }
 
   useEffect(load, []);
+
+  // Live: a delivery code when the driver collects, and the delivery itself.
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return undefined;
+    const events = ['DELIVERY_CODE_ISSUED', 'ORDER_DELIVERED', 'PACKAGES_UPDATED', 'RETURN_UPDATED'];
+    events.forEach((e) => socket.on(e, load));
+    return () => events.forEach((e) => socket.off(e, load));
+  }, []);
 
   if (orders === null) return <p className="text-sm text-slate-500">Loading…</p>;
 
@@ -331,12 +441,14 @@ function OrdersPanel() {
 const TABS = [
   { key: 'account', label: 'Account', icon: User },
   { key: 'orders', label: 'Orders', icon: Package },
+  { key: 'messages', label: 'Messages', icon: MessageSquare },
 ];
 
 export default function AccountPage() {
   const { signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = TABS.some((t) => t.key === searchParams.get('tab')) ? searchParams.get('tab') : 'account';
+  const unreadMessages = useOrderMessagesUnread();
 
   return (
     <div className="min-h-screen bg-surface">
@@ -362,6 +474,7 @@ export default function AccountPage() {
             >
               <Icon className="w-4 h-4" />
               {label}
+              {key === 'messages' && unreadMessages > 0 && <span className="bg-red-600 text-white rounded-full text-[10px] px-1.5">{unreadMessages}</span>}
             </button>
           ))}
         </div>
@@ -373,6 +486,7 @@ export default function AccountPage() {
           </>
         )}
         {activeTab === 'orders' && <OrdersPanel />}
+        {activeTab === 'messages' && <MessagesPanel heading="Messages" intro="Private chats with drivers and sellers about your orders. To start one, press Message on an item in Orders." />}
       </main>
     </div>
   );

@@ -4,6 +4,7 @@ import ProtectedRoute from './ProtectedRoute.jsx';
 import HomePage from './pages/HomePage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
 import CartPage from './pages/CartPage.jsx';
+import BuyNowPage from './pages/BuyNowPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import StorefrontPage from './pages/StorefrontPage.jsx';
@@ -15,6 +16,7 @@ import ResellerOnboardingPage from './pages/onboarding/ResellerOnboardingPage.js
 import VendorOnboardingPage from './pages/onboarding/VendorOnboardingPage.jsx';
 import DriverOnboardingPage from './pages/onboarding/DriverOnboardingPage.jsx';
 import IsleDashLoginPage from './pages/isledash/IsleDashLoginPage.jsx';
+import PackageScanPage from './pages/isledash/PackageScanPage.jsx';
 import IsleDashApp from './pages/isledash/IsleDashApp.jsx';
 import ScanPickupPage from './pages/isledash/ScanPickupPage.jsx';
 import AdminLoginPage from './pages/admin/AdminLoginPage.jsx';
@@ -32,6 +34,7 @@ export default function App() {
           Home — full-width Amazon-style pages, not the simple Layout. */}
       <Route path="/product/:id" element={<ProductDetailPage />} />
       <Route path="/cart" element={<CartPage />} />
+      <Route path="/buy-now/:id" element={<BuyNowPage />} />
 
       {/* A seller's storefront is a full-width shopping page too — own Navbar,
           not the simple Layout's centered column. */}
@@ -81,6 +84,16 @@ export default function App() {
       {/* Where the QR code on a printed shipping label (see printLabel.js)
           points — a logged-out scan bounces through IsleDash's own login,
           same as /isledash above, and returns here afterward. */}
+      {/* Where a package label's QR points (printPackageLabels.js): one
+          scan per package, at pickup and again at the door. */}
+      <Route
+        path="/isledash/p/:code"
+        element={
+          <ProtectedRoute redirectTo="/isledash/login">
+            <PackageScanPage />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/isledash/scan/:orderId"
         element={

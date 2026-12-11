@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Car, LayoutDashboard, MessageSquare, Package, Truck, UserRound, Wallet } from 'lucide-react';
+import MessagesPanel from '../../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../../components/messages/useOrderMessagesUnread.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { apiRequest } from '../../api/client.js';
 import { getDocumentAlerts } from '../../api/drivers.js';
@@ -24,6 +26,7 @@ import isleDashLogo from '../../assets/isledash-logo.png';
 const ISLEDASH_LOGO = { src: isleDashLogo, alt: 'IsleDash', to: '/isledash' };
 
 export default function DriverDashboard() {
+  const unreadOrderMessages = useOrderMessagesUnread();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [applications, setApplications] = useState([]);
@@ -83,7 +86,7 @@ export default function DriverDashboard() {
   const items = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard },
     { key: 'apply', label: 'Apply to Deliver', icon: Truck, badge: applications.filter((a) => a.status === 'PENDING').length },
-    { key: 'messages', label: 'Messages', icon: MessageSquare, badge: applications.reduce((n, a) => n + (a.unreadMessages ?? 0), 0) },
+    { key: 'messages', label: 'Messages', icon: MessageSquare, badge: unreadOrderMessages + applications.reduce((n, a) => n + (a.unreadMessages ?? 0), 0) },
     { key: 'delivery', label: 'Delivery', icon: Package },
     { key: 'vehicle', label: 'Vehicle', icon: Car },
     { key: 'payouts', label: 'Payouts', icon: Wallet },
@@ -115,7 +118,12 @@ export default function DriverDashboard() {
             </div>
           )}
           {activeTab === 'apply' && <ApplyToDeliverPanel onDecision={loadApplications} />}
-          {activeTab === 'messages' && <DriverInboxPanel applications={applications} onChange={loadApplications} />}
+          {activeTab === 'messages' && (
+            <div className="space-y-10">
+              <MessagesPanel heading="Delivery chats" intro="Private chats with customers and sellers about your deliveries." />
+              <DriverInboxPanel applications={applications} onChange={loadApplications} />
+            </div>
+          )}
           {activeTab === 'delivery' && <DeliveryPanel />}
           {activeTab === 'vehicle' && <VehiclePanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}

@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { Badge, ListState, Pagination } from './adminShared.jsx';
 import AssignDriverModal from './AssignDriverModal.jsx';
+import OrderPackagesModal from './OrderPackagesModal.jsx';
 import { humanize, inputClass } from './adminFormat.js';
 
 const STATUSES = ['AWAITING_PAYMENT', 'PACKING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNED', 'CANCELLED', 'REFUNDED'];
@@ -28,6 +29,7 @@ export default function AdminOrdersPanel() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [assigning, setAssigning] = useState(null);
+  const [packagesOf, setPackagesOf] = useState(null);
 
   const load = useCallback(() => {
     setResult(null);
@@ -53,7 +55,7 @@ export default function AdminOrdersPanel() {
           setFilters((f) => ({ ...f, q: query.trim().replace(/^#/, ''), page: 1 }));
         }}
       >
-        <input type="search" aria-label="Order number" placeholder="Order number, e.g. #1a2b3c4d" className={`${inputClass} w-72 font-mono`} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label="Order or tracking number" placeholder="Order # or tracking, e.g. ISD-00001258" className={`${inputClass} w-72 font-mono`} value={query} onChange={(e) => setQuery(e.target.value)} />
         <select aria-label="Status" className={inputClass} value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value, page: 1 }))}>
           <option value="">All statuses</option>
           {STATUSES.map((status) => (
@@ -87,7 +89,15 @@ export default function AdminOrdersPanel() {
               <tbody className="divide-y divide-slate-100">
                 {result.orders.map((o) => (
                   <tr key={o.id} className="hover:bg-surface transition">
-                    <td className="px-5 py-3 font-mono text-slate-500">#{o.id.slice(0, 8)}</td>
+                    <td className="px-5 py-3 font-mono text-slate-500">
+                      #{o.id.slice(0, 8)}
+                      {o.shipmentNumber && (
+                        <button type="button" onClick={() => setPackagesOf(o)} className="block font-sans font-bold text-primary hover:underline">
+                          Packages
+                        </button>
+                      )}
+                      {o.packagesExceedQuote && !o.packageOverrideAt && <p className="font-sans text-amber-700 font-bold">Needs approval</p>}
+                    </td>
                     <td className="px-5 py-3 text-slate-500">{new Date(o.createdAt).toLocaleDateString()}</td>
                     <td className="px-5 py-3">
                       <p className="font-bold text-slate-900">{o.customer.fullName}</p>
@@ -119,6 +129,15 @@ export default function AdminOrdersPanel() {
           </div>
           <Pagination page={result.page} pageSize={result.pageSize} total={result.total} onPage={(page) => setFilters((f) => ({ ...f, page }))} />
         </>
+      )}
+      {packagesOf && (
+        <OrderPackagesModal
+          order={packagesOf}
+          onClose={() => {
+            setPackagesOf(null);
+            load();
+          }}
+        />
       )}
       {assigning && (
         <AssignDriverModal

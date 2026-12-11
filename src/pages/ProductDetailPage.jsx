@@ -7,8 +7,6 @@ import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import ProductCard from '../components/marketplace/ProductCard.jsx';
 import Navbar from '../components/marketplace/Navbar.jsx';
-import DeliveryAddressInput from '../components/DeliveryAddressInput.jsx';
-import { useDeliveryAddress } from '../hooks/useDeliveryAddress.js';
 import StarRating from '../components/marketplace/StarRating.jsx';
 
 export default function ProductDetailPage() {
@@ -21,10 +19,9 @@ export default function ProductDetailPage() {
   const [listing, setListing] = useState(null);
   const [error, setError] = useState(null);
   const [activeImage, setActiveImage] = useState(0);
-  const [buyNowOpen, setBuyNowOpen] = useState(false);
-  const delivery = useDeliveryAddress(user);
-  const [placing, setPlacing] = useState(false);
-  const [buyNowError, setBuyNowError] = useState(null);
+  // How many to buy: Buy Now takes this many to its checkout, Add to Cart
+  // adds this many.
+  const [quantity, setQuantity] = useState(1);
   // Rating eligibility: only set once we know — undefined means "haven't
   // checked yet / not logged in", so the "rate this" widget stays hidden
   // rather than flashing in incorrectly.
@@ -41,7 +38,7 @@ export default function ProductDetailPage() {
     setListing(null);
     setError(null);
     setActiveImage(0);
-    setBuyNowOpen(false);
+    setQuantity(1);
     setMyRating(null);
     setRatingOrderId(null);
     setCommentDraft('');
@@ -125,55 +122,19 @@ export default function ProductDetailPage() {
   const images = masterProduct.images?.length ? masterProduct.images : masterProduct.imageUrl ? [masterProduct.imageUrl] : [];
   const inStock = masterProduct.stockQuantity > 0;
 
-  function handleAddToCart(l) {
-    addItem(l);
-    notify(`Added ${l.masterProduct.title} to your cart!`);
+  const maxQuantity = Math.max(1, masterProduct.stockQuantity);
+
+  // From the recommendation cards: one of that item.
+  function handleAddToCart(l, qty = 1) {
+    addItem(l, qty);
+    notify(qty > 1 ? `Added ${qty} × ${l.masterProduct.title} to your cart!` : `Added ${l.masterProduct.title} to your cart!`);
   }
 
+  // Buy Now is its own checkout, independent of the cart: delivery options,
+  // fees and the total for just this item, then WiPay. Logging in, if
+  // needed, happens there and comes back to it.
   function openBuyNow() {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    setBuyNowError(null);
-    setBuyNowOpen(true);
-  }
-
-  async function handleBuyNow(e) {
-    e.preventDefault();
-    if (!delivery.text.trim()) {
-      setBuyNowError('Enter a delivery address.');
-      return;
-    }
-    setBuyNowError(null);
-    setPlacing(true);
-    try {
-      // Buy Now is deliberately independent of the cart — it places this one
-      // item straight away without touching whatever's already sitting in
-      // the customer's cart.
-      const order = await apiRequest('/orders', {
-        method: 'POST',
-        body: {
-          kind: listing.kind,
-          storeId: listing.storeId,
-          masterProductId: listing.masterProductId,
-          quantity: 1,
-          ...delivery.payload(true),
-        },
-      });
-      // Off to WiPay's card page, like the cart; it brings them back to the
-      // payment's status page.
-      if (order.checkoutUrl) {
-        window.location.assign(order.checkoutUrl);
-        return;
-      }
-      notify('Order placed. You can pay for it from your account.');
-      navigate(order.paymentId ? `/payment/${order.paymentId}` : '/account?tab=orders');
-    } catch (err) {
-      setBuyNowError(err.message);
-    } finally {
-      setPlacing(false);
-    }
+    navigate(`/buy-now/${listing.id}?qty=${quantity}`);
   }
 
   return (
@@ -260,7 +221,7 @@ export default function ProductDetailPage() {
                     <li key={t}>{t}</li>
                   ))}
                 </ul>
-                <p className="mt-1 text-emerald-800/80">Your cart shows exactly what you'll pay before checkout.</p>
+                <p className="mt-1 text-emerald-800/80">Checkout shows exactly what you'll pay before you pay.</p>
               </div>
             )}
 
@@ -312,6 +273,23 @@ export default function ProductDetailPage() {
               </div>
             )}
 
+            {inStock && (
+              <label className="flex items-center gap-2 pt-2 text-sm text-slate-700">
+                Quantity
+                <select
+                  value={quantity}
+                  onChange={(e) => setQuantity(Number(e.target.value))}
+                  className="text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white"
+                >
+                  {Array.from({ length: Math.min(maxQuantity, 20) }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <div className="flex flex-col gap-2 pt-2">
               <button
                 type="button"
@@ -324,7 +302,7 @@ export default function ProductDetailPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleAddToCart(listing)}
+                onClick={() => handleAddToCart(listing, quantity)}
                 disabled={!inStock}
                 className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed text-sm py-3 shadow flex items-center justify-center gap-2"
               >
@@ -332,30 +310,6 @@ export default function ProductDetailPage() {
                 Add to Cart
               </button>
             </div>
-
-            {buyNowOpen && (
-              <form onSubmit={handleBuyNow} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-                <p className="text-xs font-bold text-slate-700">Deliver this one item now</p>
-                <DeliveryAddressInput delivery={delivery} id="buy-now-address" />
-                {buyNowError && <p className="text-xs text-red-600" role="alert">{buyNowError}</p>}
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={placing}
-                    className="btn-secondary flex-1 disabled:opacity-60 text-xs py-2.5"
-                  >
-                    {placing ? 'Placing order…' : 'Place Order'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBuyNowOpen(false)}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-lg transition"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
         </div>
 

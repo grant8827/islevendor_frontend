@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Building2, Package, ClipboardList, Truck, UserRound, ListOrdered, MessageSquare, Wallet, X } from 'lucide-react';
+import { LayoutDashboard, Building2, Package, ClipboardList, Truck, UserRound, ListOrdered, MessageSquare, MessagesSquare, Wallet, Undo2, X } from 'lucide-react';
+import MessagesPanel from '../../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../../components/messages/useOrderMessagesUnread.js';
 import { apiRequest } from '../../api/client.js';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
 import DashboardSidebar from '../../components/dashboard/DashboardSidebar.jsx';
@@ -7,6 +9,7 @@ import ApprovalBanner from '../../components/dashboard/ApprovalBanner.jsx';
 import DeliveryOptionsCard from '../../components/dashboard/DeliveryOptionsCard.jsx';
 import FreeShippingCard from '../../components/dashboard/FreeShippingCard.jsx';
 import ShippingReportCard from '../../components/dashboard/ShippingReportCard.jsx';
+import LogisticsPanel from '../../components/dashboard/LogisticsPanel.jsx';
 import StoreLocationCard from '../../components/dashboard/StoreLocationCard.jsx';
 import DeliveryApplicationsPanel from '../../components/dashboard/DeliveryApplicationsPanel.jsx';
 import OrdersPanel from '../../components/dashboard/OrdersPanel.jsx';
@@ -18,10 +21,12 @@ import ShopSetupForm from './ShopSetupForm.jsx';
 import OverviewPanel from './OverviewPanel.jsx';
 import ProductsPanel from './ProductsPanel.jsx';
 import PackingQueuePanel from './PackingQueuePanel.jsx';
+import ReturnsPanel from '../../components/dashboard/ReturnsPanel.jsx';
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 import DashboardLoadError from '../../components/dashboard/DashboardLoadError.jsx';
 
 export default function ShopDashboard() {
+  const unreadMessages = useOrderMessagesUnread();
   const [shops, setShops] = useState(undefined); // undefined = loading, [] = none yet
   const [selectedId, setSelectedId] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -124,11 +129,13 @@ export default function ShopDashboard() {
     { key: 'store', label: 'My Store', icon: Building2 },
     { key: 'products', label: 'Products', icon: Package, badge: stats.productCount },
     { key: 'orders', label: 'Orders', icon: ListOrdered },
+    { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
     { key: 'shipping', label: 'Shipping', icon: Truck },
     { key: 'payouts', label: 'Payouts', icon: Wallet },
     { key: 'feedback', label: 'Feedback', icon: MessageSquare },
     { key: 'delivery-applications', label: 'Delivery Applications', icon: Truck, badge: stats.pendingDeliveryApplications },
     { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
+    { key: 'returns', label: 'Returns', icon: Undo2 },
     { key: 'profile', label: 'Profile', icon: UserRound, bottom: true },
   ];
 
@@ -173,6 +180,9 @@ export default function ShopDashboard() {
                 <FreeShippingCard key={`free-${shop.id}-${shop.offersIsleDash}-${shop.offersSellerDelivery}`} kind="shop" id={shop.id} />
               </div>
               <div className="mt-8 max-w-5xl">
+                <LogisticsPanel key={`logistics-${shop.id}`} kind="shop" id={shop.id} />
+              </div>
+              <div className="mt-8 max-w-5xl">
                 <ShippingReportCard key={`report-${shop.id}`} kind="shop" id={shop.id} />
               </div>
             </div>
@@ -181,6 +191,7 @@ export default function ShopDashboard() {
           {activeTab === 'orders' && (
             <OrdersPanel endpoint={`/shop/${shop.id}/orders`} refundEndpoint={(orderId) => `/shop/${shop.id}/orders/${orderId}/refund`} />
           )}
+          {activeTab === 'messages' && <MessagesPanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}
           {activeTab === 'feedback' && <FeedbackPanel endpoint={`/shop/${shop.id}/feedback`} />}
           {activeTab === 'delivery-applications' && (
@@ -192,6 +203,7 @@ export default function ShopDashboard() {
             />
           )}
           {activeTab === 'packing' && <PackingQueuePanel shopId={shop.id} shop={shop} />}
+          {activeTab === 'returns' && <ReturnsPanel key={shop.id} kind="shop" id={shop.id} />}
           {activeTab === 'profile' && (
             <ProfilePanel
               business={{ name: shop.shopName, address: shop.addressLine, parish: shop.parish, slug: shop.slug }}

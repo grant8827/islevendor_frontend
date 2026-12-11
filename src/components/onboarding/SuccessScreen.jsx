@@ -15,7 +15,7 @@ export default function SuccessScreen({ title, referenceId, reviewEta = '24-48 h
         </div>
         <h1 className="text-2xl font-black text-slate-900 mb-2">{title}</h1>
         <p className="text-sm text-slate-600 mb-6">
-          Your application is under review — most decisions come back within {reviewEta}. We'll email you once you're approved.
+          Your application is under review — most decisions come back within {reviewEta}. You're signed in, so your dashboard shows the decision as soon as it's made.
         </p>
 
         <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6">

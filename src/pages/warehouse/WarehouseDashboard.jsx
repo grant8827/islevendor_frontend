@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, Wallet, Truck, Store, X } from 'lucide-react';
+import { LayoutDashboard, Warehouse as WarehouseIcon, Package, Briefcase, ClipboardList, UserRound, UsersRound, ListOrdered, MessageSquare, MessagesSquare, Wallet, Truck, Store, Undo2, X } from 'lucide-react';
+import MessagesPanel from '../../components/messages/MessagesPanel.jsx';
+import useOrderMessagesUnread from '../../components/messages/useOrderMessagesUnread.js';
 import { apiRequest } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DashboardTopBar from '../../components/dashboard/DashboardTopBar.jsx';
@@ -8,6 +10,7 @@ import ApprovalBanner from '../../components/dashboard/ApprovalBanner.jsx';
 import DeliveryOptionsCard from '../../components/dashboard/DeliveryOptionsCard.jsx';
 import FreeShippingCard from '../../components/dashboard/FreeShippingCard.jsx';
 import ShippingReportCard from '../../components/dashboard/ShippingReportCard.jsx';
+import LogisticsPanel from '../../components/dashboard/LogisticsPanel.jsx';
 import StoreLocationCard from '../../components/dashboard/StoreLocationCard.jsx';
 import OrdersPanel from '../../components/dashboard/OrdersPanel.jsx';
 import FeedbackPanel from '../../components/dashboard/FeedbackPanel.jsx';
@@ -20,6 +23,7 @@ import ProductsPanel from './ProductsPanel.jsx';
 import ApplicationsPage from './ApplicationsPage.jsx';
 import HouseStorePanel from './HouseStorePanel.jsx';
 import PackingQueuePanel from './PackingQueuePanel.jsx';
+import ReturnsPanel from '../../components/dashboard/ReturnsPanel.jsx';
 import ApprovedResellersSection from './ApprovedResellersSection.jsx';
 import ApprovedDriversSection from './ApprovedDriversSection.jsx';
 import ResellerCommissionCard from './ResellerCommissionCard.jsx';
@@ -28,6 +32,7 @@ import DashboardLoadError from '../../components/dashboard/DashboardLoadError.js
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 
 export default function WarehouseDashboard() {
+  const unreadMessages = useOrderMessagesUnread();
   const { user } = useAuth();
   // A login a warehouse admin created via the Staff tab — it only ever works
   // inside warehouses it was added to, and can't register its own.
@@ -166,6 +171,7 @@ export default function WarehouseDashboard() {
     ? [
         { key: 'products', label: 'Products', icon: Package, badge: stats.productCount },
         { key: 'orders', label: 'Orders', icon: ListOrdered },
+        { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
         { key: 'feedback', label: 'Feedback', icon: MessageSquare },
         { key: 'applications', label: 'Applications', icon: Briefcase, badge: stats.pendingApplications + stats.pendingDeliveryApplications },
         { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
@@ -175,12 +181,14 @@ export default function WarehouseDashboard() {
         { key: 'warehouse', label: 'My Warehouse', icon: WarehouseIcon },
         { key: 'products', label: 'Products', icon: Package, badge: stats.productCount },
         { key: 'orders', label: 'Orders', icon: ListOrdered },
+        { key: 'messages', label: 'Messages', icon: MessagesSquare, badge: unreadMessages },
         { key: 'store', label: 'My Store', icon: Store },
         { key: 'shipping', label: 'Shipping', icon: Truck },
         ...(isOwner ? [{ key: 'payouts', label: 'Payouts', icon: Wallet }] : []),
         { key: 'feedback', label: 'Feedback', icon: MessageSquare },
         { key: 'applications', label: 'Applications', icon: Briefcase, badge: stats.pendingApplications + stats.pendingDeliveryApplications },
         { key: 'packing', label: 'Packing Queue', icon: ClipboardList, badge: stats.packingCount },
+        { key: 'returns', label: 'Returns', icon: Undo2 },
         { key: 'profile', label: 'Profile', icon: UserRound, bottom: true },
         { key: 'staff', label: 'Staff', icon: UsersRound, bottom: true },
       ];
@@ -252,6 +260,9 @@ export default function WarehouseDashboard() {
                   readOnly={isStaff}
                 />
               </div>
+              <div className="mt-8 max-w-5xl">
+                <LogisticsPanel key={`logistics-${warehouse.id}`} kind="warehouse" id={warehouse.id} readOnly={isStaff} />
+              </div>
               {/* Money: owner and admins only, like the backend. */}
               {!isStaff && (
                 <div className="mt-8 max-w-5xl">
@@ -269,6 +280,7 @@ export default function WarehouseDashboard() {
             />
           )}
           {tab === 'payouts' && <PayoutsPanel />}
+          {tab === 'messages' && <MessagesPanel />}
           {tab === 'feedback' && <FeedbackPanel endpoint={`/warehouse/${warehouse.id}/feedback`} showSeller />}
           {tab === 'applications' && (
             <ApplicationsPage
@@ -281,6 +293,7 @@ export default function WarehouseDashboard() {
             />
           )}
           {tab === 'packing' && <PackingQueuePanel warehouseId={warehouse.id} warehouse={warehouse} />}
+          {tab === 'returns' && !isStaff && <ReturnsPanel key={warehouse.id} kind="warehouse" id={warehouse.id} />}
           {tab === 'profile' && (
             <ProfilePanel
               business={{ name: warehouse.name, address: warehouse.addressLine, parish: warehouse.parish }}

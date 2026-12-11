@@ -32,6 +32,22 @@ const ACTIONS = {
   'settings.vehicle_limits_changed': 'IsleDash vehicle limits changed',
   'dispatch.driver_assigned': 'Driver assigned by hand',
   'shipping.report_exported': 'Shipping report exported',
+  'shipment.exceeds_quote': 'Packages bigger than quoted',
+  'shipment.package_override_approved': 'Oversized packages approved',
+  'package.label_replaced': 'Package label replaced',
+  'package.exception': 'Package held',
+  'package.exception_resolved': 'Held package sorted',
+  'package.cancelled': 'Package taken out of a shipment',
+  'delivery.code_locked': 'Delivery code locked',
+  'delivery.code_reset': 'Delivery code reset',
+  'delivery.failed_disputed': 'Failed delivery disputed by the seller',
+  'delivery.failed_settled': 'Failed delivery settled',
+  'return.approved': 'Return approved',
+  'return.declined': 'Return declined',
+  'return.received': 'Return received and refunded',
+  'dispatch.driver_unassigned': 'Job taken off a driver',
+  'driver.suspended': 'Driver suspended',
+  'driver.reactivated': 'Driver reactivated',
 };
 
 function detailOf(event) {
@@ -60,6 +76,11 @@ function detailOf(event) {
       .join(' · ');
   }
   if (event.action === 'shipping.report_exported') return `${metadata.from} to ${metadata.to}: ${metadata.rows} rows`;
+  if (event.action === 'shipment.exceeds_quote' || event.action === 'shipment.package_override_approved') return metadata.reason ?? '';
+  if (event.action === 'delivery.code_reset') return metadata.reason ?? '';
+  if (['dispatch.driver_unassigned', 'driver.suspended', 'driver.reactivated'].includes(event.action)) return metadata.reason ?? '';
+  if (event.action === 'delivery.code_locked') return `${metadata.attempts} wrong tries`;
+  if (event.action.startsWith('package.')) return [metadata.trackingNumber, metadata.reason, metadata.note].filter(Boolean).join(': ');
   if (event.action === 'dispatch.driver_assigned') return `Order #${event.targetId.slice(0, 8)} → driver ${metadata.driverId.slice(0, 8)}`;
   if (event.action === 'settings.vehicle_limits_changed') {
     const before = Object.fromEntries((metadata.before ?? []).map((v) => [v.vehicleType, v]));
