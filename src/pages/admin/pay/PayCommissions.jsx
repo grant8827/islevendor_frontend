@@ -26,7 +26,7 @@ export default function PayCommissions() {
   const current = Number(data.platformCommissionPercent);
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <SectionTitle
         title="Marketplace commissions"
         description="IsleVendor's commission is a percentage of the seller's price on every item sold. Warehouses set their resellers' commission themselves; IsleDash and shipping fees are set in Settings and each seller's Shipping tab."

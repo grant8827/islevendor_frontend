@@ -27,7 +27,7 @@ export default function RefundsPanel() {
   const needed = data.payments.filter((p) => p.status === 'DUPLICATE');
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="space-y-8">
       <SectionTitle
         title="Refunds and chargebacks"
         description="Refund the card in WiPay's dashboard, then record it here with WiPay's reference. Chargebacks raised by a customer's bank arrive through WiPay and are handled in WiPay's dashboard."

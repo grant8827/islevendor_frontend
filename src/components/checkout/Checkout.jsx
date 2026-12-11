@@ -191,9 +191,9 @@ export default function Checkout({ items, onQuantityChange, onRemove, onPlaced, 
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-3 2xl:grid-cols-4 gap-6 items-start">
       {/* ITEMS, grouped by who ships them */}
-      <div className="lg:col-span-2 space-y-4">
+      <div className="lg:col-span-2 2xl:col-span-3 space-y-4">
         {quoteError && (
           <div className="bg-white rounded-2xl border border-red-200 p-4 text-sm text-red-600" role="alert">
             Couldn't check prices and delivery options: {quoteError}{' '}

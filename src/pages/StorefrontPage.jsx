@@ -48,14 +48,14 @@ export default function StorefrontPage() {
         </div>
       )}
 
-      {!error && !store && <p className="max-w-7xl mx-auto px-4 py-10 text-sm text-slate-500">Loading store…</p>}
+      {!error && !store && <p className="w-full px-4 sm:px-6 py-10 text-sm text-slate-500">Loading store…</p>}
 
       {store && (
         <>
           {/* The reseller's own banner — default gradient, a color, or an image. */}
           <section className={`relative overflow-hidden ${heroTheme(store).text}`}>
             <HeroBackground hero={store} />
-            <div className="relative max-w-7xl mx-auto px-4 py-10">
+            <div className="relative w-full px-4 sm:px-6 py-10">
               <Link to="/" className={`inline-flex items-center gap-1 text-xs hover:opacity-80 mb-4 ${heroTheme(store).muted}`}>
                 <ArrowLeft className="w-3.5 h-3.5" /> Marketplace
               </Link>
@@ -86,7 +86,7 @@ export default function StorefrontPage() {
             </div>
           </section>
 
-          <main className="max-w-7xl mx-auto px-4 py-8">
+          <main className="w-full px-4 sm:px-6 py-8">
             {store.listings.length === 0 ? (
               <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-12 text-center">
                 <PackageSearch className="w-10 h-10 mx-auto text-slate-300 mb-3" />
@@ -97,7 +97,7 @@ export default function StorefrontPage() {
               <StoreCatalog
                 listings={store.listings}
                 searchPlaceholder={`Search ${store.storeName}…`}
-                gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+                gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-5"
                 renderCard={(listing) => (
                   <ProductCard key={listing.id} listing={listing} onAddToCart={handleAddToCart} showMetadata={false} />
                 )}

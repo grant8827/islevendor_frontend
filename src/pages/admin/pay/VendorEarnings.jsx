@@ -21,7 +21,7 @@ export default function VendorEarnings() {
   useEffect(load, [load]);
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionTitle title="Vendor earnings" description="What every seller and driver has earned: pending until each order is delivered, then available to withdraw." />
         <select aria-label="Type" className={inputClass} value={filters.type} onChange={(e) => setFilters({ type: e.target.value, page: 1 })}>

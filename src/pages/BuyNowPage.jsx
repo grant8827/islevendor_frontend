@@ -63,7 +63,7 @@ export default function BuyNowPage() {
     <div className="min-h-screen bg-surface">
       <Navbar />
 
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      <main className="w-full px-4 sm:px-6 py-8">
         <Link to={`/product/${id}`} className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 transition mb-4">
           <ArrowLeft className="w-4 h-4" />
           <span>Back to the product</span>

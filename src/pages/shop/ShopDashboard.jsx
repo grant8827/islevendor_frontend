@@ -179,10 +179,10 @@ export default function ShopDashboard() {
                 />
                 <FreeShippingCard key={`free-${shop.id}-${shop.offersIsleDash}-${shop.offersSellerDelivery}`} kind="shop" id={shop.id} />
               </div>
-              <div className="mt-8 max-w-5xl">
+              <div className="mt-8">
                 <LogisticsPanel key={`logistics-${shop.id}`} kind="shop" id={shop.id} />
               </div>
-              <div className="mt-8 max-w-5xl">
+              <div className="mt-8">
                 <ShippingReportCard key={`report-${shop.id}`} kind="shop" id={shop.id} />
               </div>
             </div>

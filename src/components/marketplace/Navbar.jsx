@@ -65,8 +65,8 @@ export default function Navbar() {
     <header className="bg-navy text-white z-40">
       {/* Utility bar: customer service (left), seller/driver recruitment
           (center), account access (right). */}
-      <div className="bg-navy text-[11px] px-4 py-1.5 border-b border-white/10">
-        <div className="relative max-w-7xl mx-auto flex items-center justify-between">
+      <div className="bg-navy text-[11px] px-4 sm:px-6 py-1.5 border-b border-white/10">
+        <div className="relative w-full flex items-center justify-between">
           <button
             type="button"
             onClick={() => notify('Customer support: support@islevendor.jm')}
@@ -107,7 +107,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-4">
+      <div className="w-full px-4 sm:px-6 py-2.5 flex items-center gap-4">
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <img src={islevendorIcon} alt="" className="h-8 w-8" />
           <span className="text-2xl font-black tracking-tight text-white">
@@ -124,7 +124,7 @@ export default function Navbar() {
           </div>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="flex-1 min-w-0 max-w-2xl flex items-center">
+        <form onSubmit={handleSearchSubmit} className="flex-1 min-w-0 max-w-3xl 2xl:max-w-4xl flex items-center">
           <div className="relative flex-1 flex rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-secondary">
             <select
               value={selectedCategory}
@@ -151,7 +151,7 @@ export default function Navbar() {
           </div>
         </form>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex items-center gap-4 shrink-0 ml-auto">
           <Link to={user ? '/account' : '/login'} className="hidden md:flex flex-col text-left text-xs hover:border hover:border-white p-1 rounded">
             <span className="text-slate-400 text-[10px]">{user ? `Hello, ${user.fullName.split(' ')[0]}` : 'Hello, sign in'}</span>
             <span className="font-bold">{user ? 'Account & Orders' : 'Log in'}</span>
@@ -172,8 +172,8 @@ export default function Navbar() {
       </div>
 
       {categories.length > 0 && (
-        <div className="bg-navy text-xs px-4 py-2 text-slate-200 border-t border-white/10">
-          <div className="max-w-7xl mx-auto flex items-center gap-6 overflow-x-auto whitespace-nowrap">
+        <div className="bg-navy text-xs px-4 sm:px-6 py-2 text-slate-200 border-t border-white/10">
+          <div className="w-full flex items-center gap-6 overflow-x-auto whitespace-nowrap">
             <Link to="/" className={`flex items-center gap-1 ${onHome ? 'text-primary font-bold' : 'hover:text-secondary'}`}>
               <Home className="w-4 h-4" />
               <span>Home</span>

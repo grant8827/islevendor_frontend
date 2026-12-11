@@ -18,7 +18,7 @@ import { heroBackground, SaleTag } from './heroBackgrounds.jsx';
 
 // Every card: the same size, side by side in a row you scroll sideways.
 const CARD =
-  'relative flex h-[380px] w-[85%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl p-6 sm:w-[340px] lg:w-[360px]';
+  'relative flex h-[380px] w-[85%] shrink-0 snap-start flex-col overflow-hidden rounded-2xl p-6 sm:w-[340px] lg:w-[360px] xl:w-[calc((100%-3rem)/4)]';
 const HEADLINE = 'text-[28px] font-black leading-[1.08] tracking-tight';
 const PRIMARY = 'btn-primary inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm shadow-md';
 
