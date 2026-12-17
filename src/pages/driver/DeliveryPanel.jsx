@@ -30,11 +30,13 @@ const SUB_TABS = [
 // photo flow. Owns the socket connection's lifetime — a driver only needs
 // live offers while this panel is mounted, not the whole time they're
 // anywhere in the dashboard.
-export default function DeliveryPanel() {
+export default function DeliveryPanel({ goOnlineRequest = false, onGoOnlineHandled }) {
   const [subTab, setSubTab] = useState('delivery');
   const [deliveries, setDeliveries] = useState({ inProgress: [], delivered: [] });
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(false);
+  // Bumped once the server has saved an online/offline switch, to reload the job board.
+  const [onlineSaved, setOnlineSaved] = useState(0);
   const [offer, setOffer] = useState(null); // { orderId, expiresInSeconds }
   const [deliveringOrderId, setDeliveringOrderId] = useState(null);
   const [notingOrderId, setNotingOrderId] = useState(null);
@@ -94,19 +96,12 @@ export default function DeliveryPanel() {
     [],
   );
 
-  function toggleOnline() {
+  // Online, and sending location every 10s. Also used to pick up again when
+  // the server says the driver is still online from before: only the driver
+  // switches themselves offline, never a logout, a closed tab or a timer.
+  const goOnline = useCallback(() => {
     const socket = getSocket();
     if (!socket) return;
-
-    if (online) {
-      socket.emit('driver:online', false);
-      clearInterval(heartbeatRef.current);
-      heartbeatRef.current = null;
-      setOnline(false);
-      setOffer(null);
-      return;
-    }
-
     if (!navigator.geolocation) {
       notify("Your browser doesn't support location — can't go online without it.");
       return;
@@ -120,10 +115,45 @@ export default function DeliveryPanel() {
       );
     };
 
-    socket.emit('driver:online', true);
+    socket.emit('driver:online', true, () => setOnlineSaved((n) => n + 1));
     sendHeartbeat();
+    clearInterval(heartbeatRef.current);
     heartbeatRef.current = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
     setOnline(true);
+  }, [notify]);
+
+  // Start from the server's answer, not "offline": the driver may have gone
+  // online earlier, or on the app. The popup's "Go online" lands here too.
+  useEffect(() => {
+    let cancelled = false;
+    if (goOnlineRequest) {
+      goOnline();
+      onGoOnlineHandled?.();
+      return undefined;
+    }
+    apiRequest('/driver/summary')
+      .then((s) => {
+        if (!cancelled && s.isOnline) goOnline();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // Once, when the panel opens.
+  }, []);
+
+  function toggleOnline() {
+    if (!online) {
+      goOnline();
+      return;
+    }
+    const socket = getSocket();
+    if (!socket) return;
+    socket.emit('driver:online', false, () => setOnlineSaved((n) => n + 1));
+    clearInterval(heartbeatRef.current);
+    heartbeatRef.current = null;
+    setOnline(false);
+    setOffer(null);
   }
 
   function acceptOffer() {
@@ -163,7 +193,9 @@ export default function DeliveryPanel() {
           <Package className="w-5 h-5 text-primary" />
           <div>
             <h2 className="font-bold text-navy text-lg">Delivery</h2>
-            <p className="text-xs text-slate-500">Go online to receive delivery offers near you.</p>
+            <p className="text-xs text-slate-500">
+              {online ? 'You stay online until you switch yourself offline.' : "You're offline — you won't get any jobs until you go online."}
+            </p>
           </div>
         </div>
         <button
@@ -199,6 +231,7 @@ export default function DeliveryPanel() {
 
       {subTab === 'jobs' && (
         <JobBoard
+          key={onlineSaved}
           onAccepted={() => {
             load();
             setSubTab('delivery');
