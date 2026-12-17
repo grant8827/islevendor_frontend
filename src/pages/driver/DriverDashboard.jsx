@@ -15,6 +15,7 @@ import { getSocket } from '../../lib/socket.js';
 import DeliveryPanel from './DeliveryPanel.jsx';
 import VehiclePanel from './VehiclePanel.jsx';
 import DocumentExpiryAlertModal from './DocumentExpiryAlertModal.jsx';
+import OfflineNoticeModal from './OfflineNoticeModal.jsx';
 import ProfilePanel from '../../components/dashboard/ProfilePanel.jsx';
 import PayoutsPanel from '../../components/dashboard/PayoutsPanel.jsx';
 import isleDashLogo from '../../assets/isledash-logo.png';
@@ -31,6 +32,9 @@ export default function DriverDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const [applications, setApplications] = useState([]);
   const [documentAlerts, setDocumentAlerts] = useState([]);
+  const [showOffline, setShowOffline] = useState(false);
+  // Set by the offline popup's "Go online": DeliveryPanel switches on once it opens.
+  const [goOnlineRequest, setGoOnlineRequest] = useState(false);
 
   const loadApplications = useCallback(() => {
     if (!user.driverProfile) return;
@@ -57,6 +61,15 @@ export default function DriverDashboard() {
     getDocumentAlerts()
       .then(({ alerts }) => setDocumentAlerts(alerts))
       .catch(() => {}); // non-critical — a failed check just means no popup this session
+  }, [user.driverProfile]);
+
+  // Popup on login when the driver is offline: no jobs until they go online.
+  // Same once-per-dashboard-mount timing as the document popup above.
+  useEffect(() => {
+    if (!user.driverProfile) return;
+    apiRequest('/driver/summary')
+      .then((s) => setShowOffline(!s.isOnline && !s.suspended))
+      .catch(() => {});
   }, [user.driverProfile]);
 
   // Registered as DRIVER but hasn't gone through the courier onboarding
@@ -124,7 +137,7 @@ export default function DriverDashboard() {
               <DriverInboxPanel applications={applications} onChange={loadApplications} />
             </div>
           )}
-          {activeTab === 'delivery' && <DeliveryPanel />}
+          {activeTab === 'delivery' && <DeliveryPanel goOnlineRequest={goOnlineRequest} onGoOnlineHandled={() => setGoOnlineRequest(false)} />}
           {activeTab === 'vehicle' && <VehiclePanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}
           {activeTab === 'profile' && <ProfilePanel businessType="Driver profile" />}
@@ -132,6 +145,16 @@ export default function DriverDashboard() {
       </div>
       {documentAlerts.length > 0 && (
         <DocumentExpiryAlertModal alerts={documentAlerts} onClose={() => setDocumentAlerts([])} />
+      )}
+      {documentAlerts.length === 0 && showOffline && (
+        <OfflineNoticeModal
+          onClose={() => setShowOffline(false)}
+          onGoOnline={() => {
+            setShowOffline(false);
+            setGoOnlineRequest(true);
+            setActiveTab('delivery');
+          }}
+        />
       )}
     </div>
   );
