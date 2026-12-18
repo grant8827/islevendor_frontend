@@ -276,6 +276,7 @@ export default function WarehouseDashboard() {
             <OrdersPanel
               endpoint={`/warehouse/${warehouse.id}/orders`}
               showSeller
+              canResetCode
               refundEndpoint={isStaff ? undefined : (orderId) => `/warehouse/${warehouse.id}/orders/${orderId}/refund`}
             />
           )}

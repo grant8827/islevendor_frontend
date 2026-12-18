@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardList, MapPinned, MessageSquare, Search, Undo2 } from 'lucide-react';
+import { ClipboardList, KeyRound, MapPinned, MessageSquare, Search, Undo2 } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import StarRating from '../marketplace/StarRating.jsx';
 import RefundOrderModal from './RefundOrderModal.jsx';
@@ -7,6 +7,8 @@ import OrderTrackingList from './OrderTrackingList.jsx';
 import ProofOfDeliveryModal from '../ProofOfDeliveryModal.jsx';
 import OrderChat from '../messages/OrderChat.jsx';
 import { itemsList, itemsOf } from '../../lib/orderItems.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { getSocket } from '../../lib/socket.js';
 
 const SUBTABS = [
   { key: 'order', label: 'Order', icon: ClipboardList },
@@ -45,7 +47,7 @@ const STATUS_STYLES = {
  * adds a Refund action per eligible row. Omitted entirely for the reseller
  * dashboard, which isn't allowed to issue refunds.
  */
-export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoint }) {
+export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoint, canResetCode = false }) {
   const [subTab, setSubTab] = useState('order');
   const [proofOf, setProofOf] = useState(null);
   const [orders, setOrders] = useState(null);
@@ -58,6 +60,34 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
     setSearch('');
     apiRequest(endpoint).then(setOrders);
   }, [endpoint]);
+
+  // A code locking at the door (or being reset) shows without a refresh.
+  useEffect(() => {
+    if (!canResetCode) return undefined;
+    const socket = getSocket();
+    if (!socket) return undefined;
+    const reload = () => apiRequest(endpoint).then(setOrders).catch(() => {});
+    socket.on('PACKAGES_UPDATED', reload);
+    return () => socket.off('PACKAGES_UPDATED', reload);
+  }, [canResetCode, endpoint]);
+
+  const { notify } = useToast();
+  const [resetting, setResetting] = useState(null);
+  // After 5 wrong codes the driver calls the vendor, who sends the customer
+  // a new code (backend-node POST /dispatch/orders/:id/delivery-code/reset).
+  async function resetCode(order) {
+    setResetting(order.id);
+    try {
+      const { texted } = await apiRequest(`/dispatch/orders/${order.id}/delivery-code/reset`, { method: 'POST' });
+      notify(texted ? 'New code sent to the customer by text — tell the driver to ask them for it.' : 'New code is on the customer’s order page — tell the driver to ask them for it.');
+      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, deliveryCodeLockedAt: null } : o)));
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setResetting(null);
+    }
+  }
+  const lockedOrders = canResetCode ? (orders ?? []).filter((o) => o.status === 'PICKED_UP' && o.deliveryCodeLockedAt) : [];
 
   function handleRefunded(updatedOrder) {
     setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o)));
@@ -80,6 +110,26 @@ export default function OrdersPanel({ endpoint, showSeller = false, refundEndpoi
   return (
     <div>
       <h2 className="font-bold text-navy text-lg mb-4">Orders</h2>
+
+      {lockedOrders.map((o) => (
+        <div key={o.id} className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800 space-y-2">
+          <p className="flex gap-2">
+            <KeyRound className="w-4 h-4 shrink-0" />
+            <span>
+              <strong>Delivery code locked — order #{orderNumberOf(o)}</strong>
+              {o.driver && <> ({o.driver.fullName})</>}. The driver entered a wrong code 5 times at the door. Reset it to send the customer a new code; the driver asks them for it and carries on. You won’t see the code.
+            </span>
+          </p>
+          <button
+            type="button"
+            disabled={resetting === o.id}
+            onClick={() => resetCode(o)}
+            className="btn-primary text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-40"
+          >
+            {resetting === o.id ? 'Resetting…' : 'Reset code & send the customer a new one'}
+          </button>
+        </div>
+      ))}
 
       <div className="flex gap-1 border-b border-slate-200 mb-6">
         {SUBTABS.map(({ key, label, icon: Icon }) => (
