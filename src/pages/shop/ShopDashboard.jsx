@@ -189,7 +189,7 @@ export default function ShopDashboard() {
           )}
           {activeTab === 'products' && <ProductsPanel shopId={shop.id} />}
           {activeTab === 'orders' && (
-            <OrdersPanel endpoint={`/shop/${shop.id}/orders`} refundEndpoint={(orderId) => `/shop/${shop.id}/orders/${orderId}/refund`} />
+            <OrdersPanel endpoint={`/shop/${shop.id}/orders`} canResetCode refundEndpoint={(orderId) => `/shop/${shop.id}/orders/${orderId}/refund`} />
           )}
           {activeTab === 'messages' && <MessagesPanel />}
           {activeTab === 'payouts' && <PayoutsPanel />}

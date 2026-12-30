@@ -111,7 +111,7 @@ export default function HandoverModal({ order, onClose, onDone }) {
                 Check code
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">No code, or it’s locked? Call IsleVendor, or report a failed delivery.</p>
+            <p className="text-[11px] text-slate-400">Locked after 5 wrong codes? Call the vendor — they reset it and the customer gets a new code. Or report a failed delivery.</p>
           </form>
         )}
 
