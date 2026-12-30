@@ -144,7 +144,14 @@ export default function DriverDashboard() {
         </main>
       </div>
       {documentAlerts.length > 0 && (
-        <DocumentExpiryAlertModal alerts={documentAlerts} onClose={() => setDocumentAlerts([])} />
+        <DocumentExpiryAlertModal
+          alerts={documentAlerts}
+          onClose={() => setDocumentAlerts([])}
+          onUpdate={() => {
+            setDocumentAlerts([]);
+            setActiveTab('profile');
+          }}
+        />
       )}
       {documentAlerts.length === 0 && showOffline && (
         <OfflineNoticeModal

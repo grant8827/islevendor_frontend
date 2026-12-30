@@ -58,7 +58,7 @@ export default function AdminApp() {
   const pendingTotal = overview ? Object.values(overview.pendingApplicants).reduce((sum, n) => sum + n, 0) : 0;
   const items = [
     { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { key: 'applicants', label: 'Applicants', icon: ClipboardCheck, badge: pendingTotal },
+    { key: 'applicants', label: 'Applicants', icon: ClipboardCheck, badge: pendingTotal + (overview?.documentRenewals ?? 0) },
     { key: 'users', label: 'Users', icon: Users },
     { key: 'orders', label: 'Orders', icon: ListOrdered },
     { key: 'shipping', label: 'Shipping', icon: Truck },

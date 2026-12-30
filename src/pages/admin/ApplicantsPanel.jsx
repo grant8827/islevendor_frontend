@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { apiRequest } from '../../api/client.js';
 import { Badge, ListState } from './adminShared.jsx';
 import { APPLICANT_TYPE_LABELS, STATUS_STYLES, humanize, inputClass } from './adminFormat.js';
+import DocumentRenewalsSection from './DocumentRenewalsSection.jsx';
 import ApplicantDetailModal from './ApplicantDetailModal.jsx';
 
 const STATUS_TABS = [
@@ -42,6 +43,8 @@ export default function ApplicantsPanel({ onDecision }) {
   return (
     <div>
       <h2 className="font-bold text-navy text-lg mb-4">Applicants</h2>
+
+      <DocumentRenewalsSection onDecision={onDecision} />
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 mb-6">
         <div className="flex gap-1">

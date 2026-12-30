@@ -12,7 +12,7 @@ function formatDaysLeft(alert) {
 // Popup shown right after a driver logs in when one of their KYC documents
 // (license/insurance/registration) is expired or expiring within 7 days —
 // see backend-node's GET /drivers/me/document-alerts.
-export default function DocumentExpiryAlertModal({ alerts, onClose }) {
+export default function DocumentExpiryAlertModal({ alerts, onClose, onUpdate }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
@@ -35,18 +35,24 @@ export default function DocumentExpiryAlertModal({ alerts, onClose }) {
                 alert.isExpired ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'
               }`}
             >
-              <span className="text-sm font-semibold text-slate-900">{alert.label}</span>
+              <span className="text-sm font-semibold text-slate-900">
+                {alert.label}
+                {alert.renewalPending && <span className="block text-xs font-normal text-slate-600">New copy sent — waiting for approval</span>}
+              </span>
               <span className={`text-xs font-bold whitespace-nowrap ${alert.isExpired ? 'text-red-700' : 'text-amber-700'}`}>
                 {formatDaysLeft(alert)}
               </span>
             </div>
           ))}
           <p className="text-xs text-slate-500 pt-1">
-            Contact IsleVendor support to update an expiring document before it affects your ability to accept routes.
+            Send a clear photo or PDF of the new document from your Profile. IsleVendor checks it before it replaces the old one.
           </p>
         </div>
 
-        <div className="px-6 py-4 border-t border-slate-200">
+        <div className="px-6 py-4 border-t border-slate-200 flex gap-2">
+          <button type="button" onClick={onUpdate} className="btn-primary text-xs font-bold px-4 py-2.5 rounded-lg transition">
+            Update documents
+          </button>
           <button
             type="button"
             onClick={onClose}

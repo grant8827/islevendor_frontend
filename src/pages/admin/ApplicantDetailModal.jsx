@@ -56,6 +56,9 @@ function describeEvent(event) {
     return `${humanize(event.metadata.decision)}${event.metadata.reason ? ` — ${event.metadata.reason}` : ''}`;
   }
   if (event.action === 'kyc_document.access_granted') return `Viewed ${DOCUMENT_LABELS[event.metadata.kind] ?? event.metadata.kind}`;
+  if (event.action === 'kyc_document.renewal_decided') {
+    return `New ${DOCUMENT_LABELS[event.metadata.kind] ?? event.metadata.kind} ${humanize(event.metadata.decision)}${event.metadata.reason ? ` — ${event.metadata.reason}` : ''}`;
+  }
   if (event.action === 'kyc_document.deleted') return `Deleted ${DOCUMENT_LABELS[event.metadata.kind] ?? event.metadata.kind}`;
   return event.action;
 }

@@ -3,6 +3,7 @@ import { Building2, KeyRound, UserRound } from 'lucide-react';
 import { apiRequest, setToken } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import MyDocumentsCard from './MyDocumentsCard.jsx';
 
 export default function ProfilePanel({ business, businessType = 'Business' }) {
   const { user } = useAuth();
@@ -69,6 +70,8 @@ export default function ProfilePanel({ business, businessType = 'Business' }) {
           </section>
         )}
       </div>
+
+      <MyDocumentsCard />
 
       <form onSubmit={changePassword} className="bg-white border border-slate-200 shadow-sm rounded-xl p-5 max-w-lg space-y-4">
         <h3 className="font-bold text-navy flex items-center gap-2"><KeyRound className="w-4 h-4" /> Change password</h3>
