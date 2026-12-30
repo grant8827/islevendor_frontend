@@ -53,6 +53,7 @@ const ACTIONS = {
 function detailOf(event) {
   const { metadata } = event;
   if (event.action === 'applicant.decision') return `${metadata.decision}${metadata.reason ? ` — ${metadata.reason}` : ''}`;
+  if (event.action === 'kyc_document.renewal_decided') return `${metadata.kind}: ${metadata.decision}${metadata.reason ? ` — ${metadata.reason}` : ''}`;
   if (event.action.startsWith('kyc_document.')) return metadata.kind;
   if (event.action === 'user.sessions_revoked') return metadata.reason;
   if (event.action === 'settings.commission_changed') return `${metadata.beforePercent}% → ${metadata.afterPercent}%`;
